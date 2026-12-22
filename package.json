@@ -7,12 +7,17 @@
     "build:core": "node scripts/build-core.cjs",
     "test": "npm run test:engine && npm run test:db",
     "test:engine": "node scripts/build-core.cjs && node tests/engine/regras.test.cjs",
-    "test:db": "node --test tests/db/rls.test.mjs"
+    "test:db": "node --test tests/db/rls.test.mjs",
+    "build": "node scripts/build-core.cjs && node scripts/build-app.mjs"
   },
   "engines": {
     "node": ">=20"
   },
   "devDependencies": {
+    "esbuild": "^0.25.12",
     "pg": "^8.23.1"
+  },
+  "dependencies": {
+    "preact": "^10.29.8"
   }
 }

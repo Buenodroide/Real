@@ -1,4 +1,5 @@
 // ARQUIVO GERADO por scripts/build-core.cjs — não edite à mão.
+function makeCore(DCLogic){
 // ===== Real · motor de cálculo v3: histórico fixo de registros, centavos inteiros, datas completas =====
 const MON=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const MNM=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
@@ -411,7 +412,6 @@ const virt=(S,P)=>P?Object.assign({},S,{led:S.led.concat(P.entries),parcs:S.parc
 // partilha em centavos pelo maior resto
 function shareC(total,weights){const W=sumBy(weights,w=>w);if(W<=0)return weights.map(()=>0);const raw=weights.map(w=>total*w/W),fl=raw.map(Math.floor);let r=total-sumBy(fl,x=>x);
  raw.map((x,i)=>[x-fl[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([_,i])=>{if(r>0){fl[i]++;r--}});return fl}
-class DCLogic{constructor(p){this.props=p}}
 class Component extends DCLogic {
  state=(()=>{const s=seed();if(this.props.startOnboarding===false)Object.assign(s,{scr:'app',rec:true,alertOn:true,pdefOn:true});return s})();
  componentDidMount(){this._iv=setInterval(()=>{const s=this.state;if(s.scr==='app'&&!s.modal&&s.pg!=='lancar')this.setState({pdefOn:true})},180000)}
@@ -1056,4 +1056,6 @@ class Component extends DCLogic {
  }
 }
 
-module.exports={Component,cover,der,deficits,cardSt,bankBal,sync,addDays,M0,mOf,wS,wE,occ,alertSt,renda,incOcc,pendAsk,inst,addMonths,kClose,closeDt,dueDt,previsao,proj,sumBy,LEMPTY,shareC,lastD,dOf,allCards,xDest,brl,ml,seed,kOf,cStr,toC,planOcc,nat,estBFut,ddmm,fechAt,catBy,clone,infSeries,infWin,ipcaLast,spendCM,MON,anCmp,anProj,resNeed,spendX,habEst,infPoint,memRole,platDay,sheetRows};
+return {Component,cover,der,deficits,cardSt,bankBal,sync,addDays,M0,mOf,wS,wE,occ,alertSt,renda,incOcc,pendAsk,inst,addMonths,kClose,closeDt,dueDt,previsao,proj,sumBy,LEMPTY,shareC,lastD,dOf,allCards,xDest,brl,ml,seed,kOf,cStr,toC,planOcc,nat,estBFut,ddmm,fechAt,catBy,clone,infSeries,infWin,ipcaLast,spendCM,MON,anCmp,anProj,resNeed,spendX,habEst,infPoint,memRole,platDay,sheetRows};
+}
+module.exports=Object.assign(makeCore(class{constructor(p){this.props=p}}),{makeCore});
