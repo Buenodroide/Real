@@ -1,0 +1,268 @@
+// Testes de acesso indevido entre contas e famílias.
+// Rodam contra um banco já migrado: DATABASE_URL (superusuário do banco de teste).
+// Localmente: scripts/test-db-local.sh (PostgreSQL + tests/db/auth-stub.sql).
+// No CI: Supabase local (supabase start), com o auth real.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import pg from 'pg';
+
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error('Defina DATABASE_URL para rodar os testes do banco.');
+const db = new pg.Client({ connectionString: url });
+
+const U = {
+  admin: ['00000000-0000-4000-8000-00000000000a', 'admin@exemplo.com'],
+  edF1: ['00000000-0000-4000-8000-0000000000e1', 'editor1@exemplo.com'],
+  leF1: ['00000000-0000-4000-8000-0000000000d1', 'leitura1@exemplo.com'],
+  tiF2: ['00000000-0000-4000-8000-0000000000b2', 'titular2@exemplo.com'],
+  edF2: ['00000000-0000-4000-8000-0000000000e2', 'editor2@exemplo.com'],
+  out1: ['00000000-0000-4000-8000-0000000000f1', 'novo1@exemplo.com'],
+  out2: ['00000000-0000-4000-8000-0000000000f2', 'novo2@exemplo.com'],
+  out3: ['00000000-0000-4000-8000-0000000000f3', 'novo3@exemplo.com'],
+};
+const F1 = '10000000-0000-4000-8000-000000000001';
+const F2 = '10000000-0000-4000-8000-000000000002';
+
+// executa sql como um usuário logado (ou anon), sempre desfazendo ao final
+async function as(who, sql, params = []) {
+  await db.query('begin');
+  try {
+    if (who === 'anon') {
+      await db.query("set local role anon; select set_config('request.jwt.claims', '{\"role\":\"anon\"}', true)");
+    } else {
+      const [id, email] = U[who];
+      await db.query('set local role authenticated');
+      await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: id, email, role: 'authenticated' })]);
+    }
+    const r = await db.query(sql, params);
+    await db.query('rollback');
+    return r;
+  } catch (e) {
+    await db.query('rollback');
+    throw e;
+  }
+}
+// igual, mas mantém o efeito (para montar cenários em sequência)
+async function asCommit(who, sql, params = []) {
+  await db.query('begin');
+  try {
+    const [id, email] = U[who];
+    await db.query('set local role authenticated');
+    await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: id, email, role: 'authenticated' })]);
+    const r = await db.query(sql, params);
+    await db.query('commit');
+    return r;
+  } catch (e) {
+    await db.query('rollback');
+    throw e;
+  }
+}
+const denied = async (p, re = /permission denied|row-level security|violates|Somente|não|Sem permissão|precisa|inválid|Convite|já|Você|Outro membro|Para deixar/i) =>
+  assert.rejects(p, re);
+
+before(async () => {
+  await db.connect();
+  await db.query('delete from public.access_log; delete from public.platform_invites; delete from public.family_invites; delete from public.families; delete from public.platform_admins;');
+  await db.query('delete from auth.users where email like $1', ['%@exemplo.com']);
+  for (const [id, email] of Object.values(U)) await db.query('insert into auth.users (id, email) values ($1, $2)', [id, email]);
+  await db.query('insert into public.platform_admins values ($1)', [U.admin[0]]);
+  await db.query("insert into public.families (id, name) values ($1, 'Família 1'), ($2, 'Família 2')", [F1, F2]);
+  const m = (f, u, role) => db.query('insert into public.members (family_id, user_id, email, name, role) values ($1, $2, $3, $4, $5)', [f, U[u][0], U[u][1], u, role]);
+  await m(F1, 'admin', 'titular'); await m(F1, 'edF1', 'editor'); await m(F1, 'leF1', 'leitura');
+  await m(F2, 'tiF2', 'titular'); await m(F2, 'edF2', 'editor');
+  await db.query("insert into public.family_state (family_id, doc) values ($1, '{\"cats\":[\"segredo F1\"]}'), ($2, '{\"cats\":[\"segredo F2\"]}')", [F1, F2]);
+  await db.query("insert into public.entries (family_id, id, t, dt, data, created_by) values ($1, 'buy:1', 'buy', '2026-12-01', '{\"v\":12345}', $3), ($2, 'buy:1', 'buy', '2026-12-01', '{\"v\":999}', $4)", [F1, F2, U.edF1[0], U.tiF2[0]]);
+  await db.query("insert into public.ipca values ('geral', '2026-11-01', 0.39)");
+});
+after(async () => { await db.end(); });
+
+const TABLES = ['families', 'members', 'family_state', 'entries', 'access_log', 'platform_invites', 'family_invites', 'platform_admins', 'ipca'];
+
+test('quem não está logado não lê nenhuma tabela nem chama funções', async () => {
+  for (const t of TABLES) await denied(as('anon', `select * from public.${t}`), /permission denied/);
+  await denied(as('anon', "select public.admin_invite_family('x@exemplo.com')"), /permission denied/);
+  await denied(as('anon', "select public.save_state('{}', 1)"), /permission denied/);
+});
+
+test('uma família não lê nada de outra', async () => {
+  const q = async (sql) => (await as('tiF2', sql, [F1])).rowCount;
+  assert.equal(await q('select * from public.entries where family_id = $1'), 0);
+  assert.equal(await q('select * from public.family_state where family_id = $1'), 0);
+  assert.equal(await q('select * from public.members where family_id = $1'), 0);
+  assert.equal(await q('select * from public.families where id = $1'), 0);
+  const all = await as('tiF2', 'select family_id from public.entries');
+  assert.ok(all.rows.every((r) => r.family_id === F2));
+});
+
+test('não é possível gravar, alterar ou apagar registros de outra família', async () => {
+  await denied(as('tiF2', "insert into public.entries (family_id, id, t, dt, data) values ($1, 'x', 'buy', '2026-12-02', '{}')", [F1]));
+  assert.equal((await as('tiF2', "update public.entries set data = '{\"v\":0}' where family_id = $1", [F1])).rowCount, 0);
+  assert.equal((await as('tiF2', 'delete from public.entries where family_id = $1', [F1])).rowCount, 0);
+  const still = await db.query('select data from public.entries where family_id = $1', [F1]);
+  assert.equal(still.rows[0].data.v, 12345);
+});
+
+test('não é possível mover um registro para outra família nem forjar o autor', async () => {
+  await denied(as('edF2', "update public.entries set family_id = $1 where family_id = $2 and id = 'buy:1'", [F1, F2]));
+  await denied(as('edF2', "insert into public.entries (family_id, id, t, dt, data, created_by) values ($1, 'y', 'buy', '2026-12-02', '{}', $2)", [F2, U.tiF2[0]]));
+  await denied(as('edF2', "update public.entries set created_by = $1 where family_id = $2", [U.admin[0], F2]));
+});
+
+test('o mesmo evento automático gravado por dois aparelhos não duplica', async () => {
+  const sql = "insert into public.entries (family_id, id, t, dt, data) values ($1, 'vir:24323', 'vir', '2026-12-27', '{}') on conflict do nothing";
+  await db.query('begin');
+  await db.query('set local role authenticated');
+  await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: U.tiF2[0], email: U.tiF2[1] })]);
+  await db.query(sql, [F2]);
+  await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: U.edF2[0], email: U.edF2[1] })]);
+  const r2 = await db.query(sql, [F2]);
+  const n = await db.query("select count(*)::int n from public.entries where family_id = $1 and id = 'vir:24323'", [F2]);
+  await db.query('rollback');
+  assert.equal(r2.rowCount, 0);
+  assert.equal(n.rows[0].n, 1);
+});
+
+test('papel Leitura só lê', async () => {
+  assert.equal((await as('leF1', 'select * from public.entries')).rowCount, 1);
+  await denied(as('leF1', "insert into public.entries (family_id, id, t, dt, data) values ($1, 'z', 'buy', '2026-12-02', '{}')", [F1]));
+  assert.equal((await as('leF1', "update public.entries set data = '{}'")).rowCount, 0);
+  assert.equal((await as('leF1', 'delete from public.entries')).rowCount, 0);
+  await denied(as('leF1', "select public.save_state('{}', 1)"));
+});
+
+test('editor grava, mas não gerencia membros nem se promove', async () => {
+  const r = await as('edF1', "insert into public.entries (family_id, id, t, dt, data) values ($1, 'buy:2', 'buy', '2026-12-03', '{\"v\":10}') returning created_by", [F1]);
+  assert.equal(r.rows[0].created_by, U.edF1[0]);
+  await denied(as('edF1', "select public.invite_member('a@exemplo.com', 'editor')"));
+  await denied(as('edF1', 'select public.set_member_role($1, $2)', [U.edF1[0], 'titular']));
+  await denied(as('edF1', 'select public.remove_member($1)', [U.leF1[0]]));
+  await denied(as('edF1', "update public.members set role = 'titular'"), /permission denied/);
+});
+
+test('ninguém altera famílias, membros ou convites diretamente', async () => {
+  await denied(as('admin', "update public.families set status = 'suspensa'"), /permission denied/);
+  await denied(as('tiF2', "insert into public.members (family_id, user_id, email, role) values ($1, $2, 'x@exemplo.com', 'titular')", [F1, U.tiF2[0]]), /permission denied/);
+  await denied(as('tiF2', "insert into public.platform_admins values ($1)", [U.tiF2[0]]), /permission denied/);
+  await denied(as('tiF2', "insert into public.access_log (user_id) values ($1)", [U.tiF2[0]]), /permission denied/);
+  await denied(as('tiF2', "insert into public.ipca values ('geral', '2026-12-01', 1)"), /permission denied/);
+});
+
+test('administrador vê famílias e membros, mas não os dados financeiros', async () => {
+  assert.equal((await as('admin', 'select * from public.families')).rowCount, 2);
+  assert.equal((await as('admin', 'select * from public.members')).rowCount, 5);
+  const e = await as('admin', 'select * from public.entries');
+  assert.ok(e.rows.every((r) => r.family_id === F1), 'só os da própria família, como membro');
+  assert.equal((await as('admin', 'select * from public.family_state where family_id = $1', [F2])).rowCount, 0);
+});
+
+test('quem não é administrador não usa as funções de administração', async () => {
+  await denied(as('tiF2', "select public.admin_invite_family('a@exemplo.com')"));
+  await denied(as('tiF2', 'select public.admin_set_family_status($1, $2)', [F1, 'suspensa']));
+  await denied(as('tiF2', 'select public.admin_delete_family($1)', [F1]));
+  await denied(as('tiF2', 'select public.admin_remove_member($1, $2)', [F1, U.leF1[0]]));
+  await denied(as('tiF2', 'select * from public.report_users()'));
+  await denied(as('tiF2', 'select * from public.report_accesses()'));
+  assert.equal((await as('tiF2', 'select * from public.access_log')).rowCount, 0);
+  assert.equal((await as('tiF2', 'select * from public.platform_invites')).rowCount, 0);
+  await denied(as('tiF2', 'select public.purge_access_log()'), /permission denied/);
+  await denied(as('tiF2', 'select public.remove_member_core($1, $2)', [F2, U.edF2[0]]), /permission denied/);
+});
+
+test('administrador não suspende nem exclui a própria família', async () => {
+  await denied(as('admin', 'select public.admin_set_family_status($1, $2)', [F1, 'suspensa']), /própria família/);
+  await denied(as('admin', 'select public.admin_delete_family($1)', [F1]), /própria família/);
+});
+
+test('família suspensa perde o acesso aos dados na hora e volta ao reativar', async () => {
+  await asCommit('admin', 'select public.admin_set_family_status($1, $2)', [F2, 'suspensa']);
+  assert.equal((await as('tiF2', 'select * from public.entries')).rowCount, 0);
+  assert.equal((await as('tiF2', 'select * from public.family_state')).rowCount, 0);
+  assert.equal((await as('tiF2', 'select status from public.families')).rows[0].status, 'suspensa');
+  await denied(as('tiF2', "insert into public.entries (family_id, id, t, dt, data) values ($1, 'w', 'buy', '2026-12-02', '{}')", [F2]));
+  await denied(as('tiF2', "select public.save_state('{}', 1)"));
+  await asCommit('admin', 'select public.admin_set_family_status($1, $2)', [F2, 'ativa']);
+  assert.ok((await as('tiF2', 'select * from public.entries')).rowCount >= 1);
+});
+
+test('convite de nova família: validações, aceite e uma família por e-mail', async () => {
+  await denied(as('admin', "select public.admin_invite_family('não-é-email')"), /válido/);
+  await denied(as('admin', 'select public.admin_invite_family($1)', [U.edF2[1]]), /já pertence/);
+  await asCommit('admin', 'select public.admin_invite_family($1)', ['  NOVO1@Exemplo.com ']);
+  await denied(as('admin', 'select public.admin_invite_family($1)', [U.out1[1]]), /pendente/);
+  await denied(as('out2', "select public.accept_platform_invite('X')"), /Convite não encontrado/);
+  await denied(as('tiF2', "select public.accept_platform_invite('X')"), /já pertence/);
+  const fid = (await asCommit('out1', "select public.accept_platform_invite('Família Nova', 'Novo')")).rows[0].accept_platform_invite;
+  const mem = await as('out1', 'select role, family_id from public.members');
+  assert.equal(mem.rows[0].role, 'titular');
+  assert.equal(mem.rows[0].family_id, fid);
+  assert.equal((await as('out1', 'select * from public.family_state')).rowCount, 1);
+  await denied(as('out1', "select public.accept_platform_invite('De novo')"), /já pertence/);
+  // convite vencido
+  await asCommit('admin', 'select public.admin_invite_family($1)', [U.out2[1]]);
+  await db.query("update public.platform_invites set expires_at = now() - interval '1 day' where email = $1", [U.out2[1]]);
+  await denied(as('out2', "select public.accept_platform_invite('X')"), /expirado/);
+  const id = (await db.query('select id from public.platform_invites where email = $1', [U.out2[1]])).rows[0].id;
+  await asCommit('admin', 'select public.admin_resend_invite($1)', [id]);
+  assert.ok((await as('out2', "select public.accept_platform_invite('Família 4')")).rowCount === 1);
+  await asCommit('admin', 'select public.admin_cancel_invite($1)', [id]);
+  await denied(as('out2', "select public.accept_platform_invite('X')"), /Convite não encontrado/);
+});
+
+test('titular convida membro com papel; aceite respeita o papel', async () => {
+  await denied(as('tiF2', "select public.invite_member($1, 'dono')", [U.out3[1]]), /inválido/);
+  await denied(as('tiF2', 'select public.invite_member($1, $2)', [U.leF1[1], 'editor']), /já pertence/);
+  await asCommit('tiF2', 'select public.invite_member($1, $2)', [U.out3[1], 'leitura']);
+  await denied(as('admin', 'select public.admin_invite_family($1)', [U.out3[1]]), /pendente/);
+  await asCommit('out3', "select public.accept_member_invite('Três')");
+  const r = await as('out3', 'select role, family_id from public.members where user_id = auth.uid()');
+  assert.deepEqual(r.rows[0], { role: 'leitura', family_id: F2 });
+  await denied(as('out3', "insert into public.entries (family_id, id, t, dt, data) values ($1, 'q', 'buy', '2026-12-02', '{}')", [F2]));
+});
+
+test('papéis: sempre um titular; ninguém rebaixa a si mesmo nem se remove', async () => {
+  await denied(as('tiF2', 'select public.set_member_role($1, $2)', [U.tiF2[0], 'editor']), /Para deixar de ser titular|pelo menos um titular/);
+  await denied(as('tiF2', 'select public.remove_member($1)', [U.tiF2[0]]), /a si mesmo/);
+  await denied(as('tiF2', 'select public.set_member_role($1, $2)', [U.leF1[0], 'editor']), /não encontrado/);
+  await denied(as('tiF2', 'select public.remove_member($1)', [U.leF1[0]]), /não encontrado/);
+  await denied(as('admin', 'select public.admin_remove_member($1, $2)', [F2, U.tiF2[0]]), /pelo menos um titular/);
+  await asCommit('tiF2', 'select public.set_member_role($1, $2)', [U.edF2[0], 'titular']);
+  await asCommit('tiF2', 'select public.set_member_role($1, $2)', [U.edF2[0], 'editor']);
+  await asCommit('tiF2', 'select public.remove_member($1)', [U.out3[0]]);
+  assert.equal((await as('out3', 'select * from public.entries')).rowCount, 0);
+});
+
+test('dois membros salvando a configuração ao mesmo tempo: o segundo é avisado', async () => {
+  const v = (await db.query('select version from public.family_state where family_id = $1', [F2])).rows[0].version;
+  await asCommit('tiF2', 'select public.save_state($1, $2)', [{ cats: ['A'] }, v]);
+  await denied(as('edF2', 'select public.save_state($1, $2)', [{ cats: ['B'] }, v]), /Outro membro salvou/);
+  const doc = (await db.query('select doc from public.family_state where family_id = $1', [F2])).rows[0].doc;
+  assert.deepEqual(doc, { cats: ['A'] });
+});
+
+test('registros de acesso: o usuário registra, só o administrador lê, 45 dias de guarda', async () => {
+  await asCommit('tiF2', 'select public.log_access()');
+  await asCommit('edF1', 'select public.log_access()');
+  await db.query("insert into public.access_log (user_id, family_id, at) values ($1, $2, now() - interval '46 days')", [U.tiF2[0], F2]);
+  assert.equal((await as('tiF2', 'select * from public.access_log')).rowCount, 0);
+  const acc = await as('admin', 'select * from public.report_accesses()');
+  assert.equal(acc.rowCount, 2, 'o acesso de 46 dias atrás não aparece');
+  assert.deepEqual(acc.fields.map((f) => f.name), ['data_hora', 'nome', 'email', 'familia']);
+  const users = await as('admin', 'select * from public.report_users()');
+  assert.deepEqual(users.fields.map((f) => f.name), ['nome', 'email', 'familia', 'papel', 'situacao', 'ultimo_acesso', 'acessos_45d']);
+  assert.ok(!JSON.stringify(users.rows).includes('12345'), 'nenhum valor financeiro no relatório');
+  const purged = (await db.query('select public.purge_access_log() n')).rows[0].n;
+  assert.equal(purged, 1);
+});
+
+test('IPCA: qualquer usuário logado lê', async () => {
+  assert.equal((await as('leF1', 'select * from public.ipca')).rowCount, 1);
+});
+
+test('excluir uma família apaga dados, membros e acessos dela', async () => {
+  await asCommit('admin', 'select public.admin_delete_family($1)', [F2]);
+  for (const t of ['entries', 'family_state', 'members', 'access_log']) {
+    const n = (await db.query(`select count(*)::int n from public.${t} where family_id = $1`, [F2])).rows[0].n;
+    assert.equal(n, 0, t);
+  }
+  assert.equal((await db.query('select count(*)::int n from public.entries where family_id = $1', [F1])).rows[0].n, 1);
+});
