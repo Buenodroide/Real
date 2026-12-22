@@ -1,0 +1,18 @@
+{
+  "name": "real",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Real — controle financeiro familiar",
+  "scripts": {
+    "build:core": "node scripts/build-core.cjs",
+    "test": "npm run test:engine && npm run test:db",
+    "test:engine": "node scripts/build-core.cjs && node tests/engine/regras.test.cjs",
+    "test:db": "node --test tests/db/rls.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "pg": "^8.23.1"
+  }
+}
