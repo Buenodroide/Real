@@ -97,17 +97,16 @@ jobs:
 
   ibge:
     name: IPCA ao vivo no IBGE (aviso, não bloqueia)
-    # uma consulta por mudança: no pedido de revisão o mesmo commit já roda pelo push, e duas
-    # consultas simultâneas fazem o IBGE recusar (403)
-    if: github.event_name != 'pull_request'
+    # roda em Deno, o mesmo ambiente da função "ipca" no Supabase: o IBGE recusa (403) as
+    # consultas feitas pelo fetch do Node, mas aceita as do Deno
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: denoland/setup-deno@v2
         with:
-          node-version: 22
-      - run: node scripts/ibge-ao-vivo.mjs
+          deno-version: v2.x
+      - run: deno run --allow-net scripts/ibge-ao-vivo.mjs
 
   segredos:
     name: Nenhuma chave no código

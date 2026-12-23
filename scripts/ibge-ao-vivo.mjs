@@ -1,5 +1,5 @@
 // Consulta o IBGE de verdade e confere se todos os itens do app são encontrados.
-// Roda no CI (a rede daqui de desenvolvimento não alcança o IBGE).
+// Roda no CI em Deno, o mesmo ambiente da função do servidor (a rede daqui não alcança o IBGE).
 import { baixarIpca, urlCategorias, ITENS } from '../supabase/functions/_shared/sidra.js';
 const { rows, faltam } = await baixarIpca(fetch, 24);
 const meses = [...new Set(rows.filter((r) => r.item === 'geral').map((r) => r.month))].sort();
