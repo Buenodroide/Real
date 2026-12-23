@@ -1,7 +1,8 @@
 // Diferenças entre as telas do protótipo e as do app real, aplicadas na montagem do app.
 // O modelo aprovado (prototipo/tpl.html) não é editado: cada ajuste aqui é explícito e conferido.
 //
-// 1. Some o cartão "Simulação (só no protótipo)" (data simulada, avançar dias, refazer).
+// 1. Some o cartão "Simulação (só no protótipo)" (data simulada, avançar dias) e o botão
+//    "Refazer configuração inicial" (no app real apagaria os dados da família).
 // 2. Some a opção "Usar histórico de exemplo" da Análise de gastos.
 // 3. Somem os botões "Simular aceite" de convites (no app real, quem aceita é o convidado).
 // 4. O ditado deixa de ser simulado: textos do aviso vêm do app (microfone de verdade).
@@ -23,13 +24,14 @@ function walk(n, fn, parent = null) {
 
 export function ajustar(body) {
   const root = ['#root', {}, body];
-  const done = { sim: 0, demo: 0, aceite: 0, voz: 0, conta: 0 };
+  const done = { sim: 0, demo: 0, redo: 0, aceite: 0, voz: 0, conta: 0 };
 
   walk(root, (c) => {
     if (!isEl(c)) return;
     const [tag, a] = c;
     if (tag === 'div' && a.class === 'card' && text(c).includes('Simulação (só no protótipo)')) { done.sim++; return 'remove'; }
     if (tag === 'button' && a.onClick === '{{inf.togDemo}}') { done.demo++; return 'remove'; }
+    if (tag === 'button' && a.onClick === '{{redo}}') { done.redo++; return 'remove'; }
     if (tag === 'sc-if' && /^\{\{[mf]\.pend\}\}$/.test(a.value || '') && text(c).includes('Simular')) { done.aceite++; return 'remove'; }
     if (tag === 'button' && /^\{\{[mf]\.accept\}\}$/.test(a.onClick || '')) { done.aceite++; return 'remove'; }
   });
@@ -57,7 +59,7 @@ export function ajustar(body) {
     return true;
   });
 
-  const esperado = { sim: 1, demo: 1, voz: 3, conta: 1 };
+  const esperado = { sim: 1, demo: 1, redo: 1, voz: 3, conta: 1 };
   for (const [k, n] of Object.entries(esperado)) {
     if (done[k] !== n) throw new Error(`Ajuste "${k}" do app não encontrou o trecho esperado no modelo (${done[k]} de ${n}). Revise scripts/app-ajustes.mjs.`);
   }
