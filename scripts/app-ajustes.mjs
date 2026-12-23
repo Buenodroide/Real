@@ -6,7 +6,8 @@
 // 2. Some a opção "Usar histórico de exemplo" da Análise de gastos.
 // 3. Somem os botões "Simular aceite" de convites (no app real, quem aceita é o convidado).
 // 4. O ditado deixa de ser simulado: textos do aviso vêm do app (microfone de verdade).
-// 5. Entra o cartão "Sua conta" nas Configurações (segurança, verificação em duas etapas, sair).
+// 5. Entra o cartão "Sua conta" nas Configurações (segurança, verificação em duas etapas,
+//    exportação dos dados da família, sair).
 
 const isEl = (n) => Array.isArray(n);
 const text = (n) => (typeof n === 'string' ? n : n[2].map(text).join(''));
@@ -52,6 +53,8 @@ export function ajustar(body) {
       ['p', { class: 'mut', style: 'margin: 2px 0 8px' }, ['{{conta.txt}}']],
       ['div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' }, [
         ['button', { class: 'b2', onClick: '{{conta.seg}}' }, ['Segurança e verificação em duas etapas']],
+        ['button', { class: 'b2', onClick: '{{conta.json}}' }, ['Exportar dados da família (JSON)']],
+        ['button', { class: 'b2', onClick: '{{conta.csv}}' }, ['Exportar registros (planilha CSV)']],
         ['button', { class: 'b2', style: 'color: #ff5a5a', onClick: '{{conta.sair}}' }, ['Sair']],
       ]],
     ]]);

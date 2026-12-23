@@ -291,6 +291,32 @@ try {
   await analise.click();
   await pt.getByText(/Fonte: IBGE \(SIDRA, tabela 7060\)/).waitFor();
 
+  passo('exportação: a leitura baixa os dados da família em JSON e CSV');
+  await pl.reload();
+  await pl.getByRole('button', { name: 'Config.' }).first().click();
+  const [dj] = await Promise.all([pl.waitForEvent('download'), pl.getByRole('button', { name: 'Exportar dados da família (JSON)' }).click()]);
+  const exp = JSON.parse(await (await import('node:fs/promises')).readFile(await dj.path(), 'utf8'));
+  assert.equal(exp.formato, 'real-exportacao-v1');
+  assert.ok(exp.registros.some((e) => e.t === 'buy' && e.v === 4590), 'JSON tem a compra do titular');
+  const [dc] = await Promise.all([pl.waitForEvent('download'), pl.getByRole('button', { name: 'Exportar registros (planilha CSV)' }).click()]);
+  const csv = await (await import('node:fs/promises')).readFile(await dc.path(), 'utf8');
+  assert.match(csv, /;Compra;[^\n]*;45,90;Compras;/);
+  assert.match(dc.suggestedFilename(), /^real-familia-teste-\d{4}-\d{2}-\d{2}\.csv$/);
+
+  passo('agendamentos diários: o banco chama as funções do servidor pelo endereço guardado no cofre');
+  const jobs = (await db.query("select jobname, schedule from cron.job where jobname like 'real-%' order by jobname")).rows;
+  assert.deepEqual(jobs.map((j) => j.jobname), ['real-ipca', 'real-limpar-contas', 'real-purge-access-log']);
+  await db.query("select vault.create_secret('http://supabase_kong_real:8000', 'real_project_url')");
+  await db.query('select vault.create_secret($1, $2)', [ANON_KEY, 'real_anon_key']);
+  const req = (await q1("select public.chamar_funcao('limpar-contas') id")).id;
+  let resp = null;
+  for (let i = 0; i < 40 && !resp; i++) {
+    resp = await q1('select status_code, content from net._http_response where id = $1', [req]);
+    if (!resp) await new Promise((s) => setTimeout(s, 500));
+  }
+  console.log('  resposta pelo agendamento:', resp && resp.status_code, resp && String(resp.content).slice(0, 120));
+  assert.equal(resp && resp.status_code, 200, 'limpar-contas respondeu ao banco');
+
   passo('registros de acesso aparecem para o admin, sem dados financeiros');
   const acessos = (await q1('select count(*)::int n from public.access_log')).n;
   assert.ok(acessos >= 5, 'acessos registrados: ' + acessos);

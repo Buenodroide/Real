@@ -41,6 +41,13 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: npm run test:db
+      - name: Backup criptografado e restauração (com chave de teste)
+        env:
+          DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          PG_DUMP: docker run --rm --network host -i postgres:17 pg_dump
+        run: |
+          sudo apt-get install -y -q age >/dev/null
+          bash scripts/test-backup.sh
 
   ponta-a-ponta:
     name: App de ponta a ponta (login, convites, gravação) no Supabase local

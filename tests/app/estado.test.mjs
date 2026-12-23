@@ -91,3 +91,18 @@ test('IPCA do banco substitui os índices simulados; sem dados, nada é inventad
   assert.equal(c.ipcaOut(S, 2026 * 12 + 11), false, 'dezembro ainda não');
   assert.equal(c.ipcaLast(S), 2026 * 12 + 10);
 });
+
+test('exportação: JSON com tudo da família e CSV legível no Excel', async () => {
+  const { exportJson, exportCsv } = await import('../../src/data/exportar.js');
+  const c = mk(realSeed(core, '2026-12-20'));
+  c.finishOnb(true);
+  c.state.led.push({ id: 'buy:x', t: 'buy', dt: '2026-12-20', c: c.state.cats[0].id, b: c.state.banks[0].id, v: 4590, d: 'Mercado; "promoção"' });
+  const j = JSON.parse(exportJson(c.state, { agora: '2026-12-23T10:00:00Z', familia: 'Família Teste', email: 'a@b.com' }));
+  assert.equal(j.formato, 'real-exportacao-v1');
+  assert.equal(j.registros.length, c.state.led.length);
+  assert.deepEqual(Object.keys(j.configuracao).sort(), Object.keys(familyDoc(c.state)).sort());
+  const csv = exportCsv(c.state);
+  assert.ok(csv.startsWith('\ufeffData;Tipo;Descrição;Valor (R$)'));
+  const linha = csv.split('\r\n').find((l) => l.includes('buy:x'));
+  assert.equal(linha, `2026-12-20;Compra;"Mercado; ""promoção""";45,90;${c.state.cats[0].n};${c.state.banks[0].n};;;buy:x`);
+});

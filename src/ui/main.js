@@ -7,6 +7,7 @@ import { makeClient, familyApi, rpc, whoami, myInvite, funcao, carregarIpca } fr
 import { FamilySync, reapply } from '../data/sync.js';
 import { realSeed, hojeLocal } from '../data/real-seed.js';
 import { loadState, familyDoc, prefsOf, FAMILY_KEYS, PREF_KEYS } from '../data/split.js';
+import { exportJson, exportCsv, baixar } from '../data/exportar.js';
 import { montarPlat, carregarPlat, aplicarAcao, aposOperacao } from '../data/plat.js';
 import { Entrar, Esqueci, NovaSenha, Codigo, BoasVindas, Aviso, Seguranca, ChaveNova, traduz } from './auth.js';
 import { valorFalado, vozDisponivel, ouvir } from './voz.js';
@@ -168,6 +169,16 @@ class RealApp extends core.Component {
     });
   }
 
+  // exportação: o que está aberto no app é o histórico completo da família (carregado inteiro)
+  async exportar(tipo) {
+    await this.sync.flush();
+    const eu = this.props.eu, dia = hojeLocal();
+    const base = 'real-' + (eu.family_name || 'familia').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() + '-' + dia;
+    if (tipo === 'json') baixar(base + '.json', exportJson(this.state, { agora: new Date().toISOString(), familia: eu.family_name, email: eu.email }), 'application/json');
+    else baixar(base + '.csv', exportCsv(this.state), 'text/csv;charset=utf-8');
+    this.toast('Arquivo gerado no seu aparelho. Ele contém os dados financeiros da família: guarde em local seguro.');
+  }
+
   ditar(onValor) {
     if (!vozDisponivel()) return this.toast('Este navegador não oferece ditado. Digite o valor no teclado.');
     if (this._parar) this._parar();
@@ -225,6 +236,8 @@ class RealApp extends core.Component {
     v.conta = {
       txt: `${eu.email} · ${papel} da ${eu.family_name}` + (this.props.adminSemCodigo ? ' · ligue a verificação em duas etapas para usar a Administração' : ''),
       seg: () => this.props.onSeguranca(),
+      json: () => this.exportar('json'),
+      csv: () => this.exportar('csv'),
       sair: () => this.props.auth.sair(),
     };
     return v;
