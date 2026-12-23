@@ -1,6 +1,6 @@
 # Operação do Real: contas, segredos e rotinas
 
-Este guia é para você, administrador. **Nenhuma senha ou chave passa pelo chat nem entra no
+Este guia é para você, administrador. **Primeira vez? Siga `docs/passo-a-passo.md`**, que explica tela por tela. **Nenhuma senha ou chave passa pelo chat nem entra no
 repositório.** Os valores secretos vão só para os cofres do GitHub (Settings › Environments) e do
 Supabase. Os itens marcados como *variável* não são secretos (endereços, chave pública do app);
 os marcados como *segredo* são.
@@ -11,7 +11,7 @@ Enquanto um item não estiver configurado, a publicação e o backup **avisam e 
 
 1. Crie dois projetos no plano gratuito, região **South America (São Paulo)**:
    `real-homologacao` e `real-producao`. Guarde a senha do banco de cada um no seu gerenciador de senhas.
-2. Em cada projeto, Settings › API: anote o **Project ref** e a chave **anon public**.
+2. Em cada projeto, Project Settings › API Keys › Legacy API Keys: anote o **Project ref** e a chave **anon public** (começa com `eyJ`).
    Nunca use a chave `service_role` fora do Supabase.
 3. Na sua conta do Supabase, Account › Access Tokens: crie um token para o GitHub publicar.
 4. Para o backup (só produção): Settings › Database › Connection string › **Session pooler**
