@@ -13,7 +13,7 @@ const nomes = [['7169', 'Índice geral'], ['7170', '1.Alimentação e bebidas'],
   ['7486', '3.Artigos de residência'], ['7558', '4.Vestuário'], ['7625', '5.Transportes'], ['7629', '5104001.Gasolina'],
   ['12396', '5101051.Transporte por aplicativo'], ['7640', '5102020.Seguro voluntário de veículo'], ['7641', '5102021.Conserto de automóvel'],
   ['7643', '5102024.Emplacamento e licença'], ['7660', '61.Produtos farmacêuticos e óticos'], ['7661', '6101.Produtos farmacêuticos'],
-  ['7695', '6203001.Plano de saúde'], ['7714', '7201.Recreação'], ['7712', '7101073.Serviços bancários'], ['7766', '8.Educação'],
+  ['7695', '6203001.Plano de saúde'], ['7714', '7201.Recreação'], ['7712', '7101076.Serviço bancário'], ['7766', '8.Educação'],
   ['7786', '9.Comunicação'], ['7791', '9101002.Telefone móvel'],
   // mesmo nome em outro grupo: não pode confundir
   ['9999', '1105.Reparos']];

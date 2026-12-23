@@ -24,7 +24,7 @@ export const ITENS = {
   farma: { g: 6, n: ['Produtos farmacêuticos'] },
   plano: { g: 6, n: ['Plano de saúde'] },
   recre: { g: 7, n: ['Recreação'] },
-  banco: { g: 7, n: ['Serviços bancários'] },
+  banco: { g: 7, n: ['Serviço bancário', 'Serviços bancários'] },
   educ: { g: 8, n: ['Educação'] },
   comun: { g: 9, n: ['Comunicação'] },
   celular: { g: 9, n: ['Telefone móvel', 'Plano de telefonia móvel'] },
