@@ -420,3 +420,10 @@ test('IPCA: só a função do servidor grava; app só lê', async () => {
   assert.equal((await as('edF1', 'select ok from public.ipca_fetch')).rows[0].ok, false);
   assert.equal((await as('edF1', "select count(*)::int n from public.ipca")).rows[0].n, 3);
 });
+
+test('agendamentos: só o banco chama as funções do servidor, e só as permitidas', async () => {
+  for (const who of ['admin', 'edF1', 'anon']) await denied(as(who, "select public.chamar_funcao('ipca')"));
+  await denied(asService("select public.chamar_funcao('convite')"), /não permitida/);
+  // sem endereço no cofre, não chama nada
+  assert.equal((await asService("select public.chamar_funcao('ipca') r")).rows[0].r, null);
+});

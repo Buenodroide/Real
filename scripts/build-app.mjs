@@ -45,6 +45,19 @@ for (const [familia, pasta, pesos] of FONTES) for (const w of pesos) {
   fs.copyFileSync(path.join(root, 'node_modules/@fontsource', pasta, 'files', f), path.join(dist, 'fontes', f));
   fontCss += `@font-face{font-family:'${familia}';font-style:normal;font-weight:${w};font-display:swap;src:url(fontes/${f}) format('woff2')}`;
 }
+// cabeçalhos de segurança servidos pela Cloudflare Pages
+fs.writeFileSync(path.join(dist, '_headers'), `/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), geolocation=(), microphone=(self), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+/index.html
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache
+`);
 // política de conteúdo: o app só carrega o que é dele e só conversa com o próprio Supabase
 const sbOrigem = process.env.REAL_SUPABASE_URL ? new URL(process.env.REAL_SUPABASE_URL).origin : '';
 const csp = [`default-src 'self'`, `script-src 'self'`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data:`, `font-src 'self'`,

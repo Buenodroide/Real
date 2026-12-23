@@ -49,5 +49,15 @@ test('download completo em duas consultas (categorias, depois só os códigos us
   assert.match(pedidos[1], /p\/last%2048\/c315\/7169,7171,/);
   assert.deepEqual(faltam, []);
   assert.deepEqual(rows.map((r) => r.item), ['geral', 'aluguel']);
-  await assert.rejects(baixarIpca(async () => ({ ok: false, status: 500 })), /IBGE respondeu 500/);
+  let n = 0;
+  await assert.rejects(baixarIpca(async () => { n++; return { ok: false, status: 500 }; }, 48, { tentativas: 3, espera: 1 }), /IBGE respondeu 500/);
+  assert.equal(n, 3, 'tenta de novo quando o IBGE recusa');
+  n = 0;
+  await assert.rejects(baixarIpca(async () => { n++; return { ok: false, status: 404 }; }, 48, { tentativas: 3, espera: 1 }), /404/);
+  assert.equal(n, 1, 'erro definitivo não insiste');
+  // recusa passageira, depois responde
+  let k = 0;
+  const instavel = async (u) => { k++; if (k === 1) return { ok: false, status: 403 }; return fake(u); };
+  pedidos.length = 0;
+  assert.equal((await baixarIpca(instavel, 48, { tentativas: 3, espera: 1 })).rows.length, 2);
 });

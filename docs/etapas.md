@@ -23,7 +23,7 @@ Cada etapa é enviada para revisão e só entra depois de aprovada.
 - Testes: regras (120), estado e sincronização (19), acesso indevido (24) e percurso completo
   no navegador contra o Supabase local.
 
-## Etapa 3 — Rotinas no servidor (esta)
+## Etapa 3 — Rotinas no servidor (concluída)
 - Funções do servidor no Supabase (a chave administrativa fica só no cofre do Supabase):
   - **convite**: envia o e-mail de nova família ou de novo membro, só para quem enxerga o
     convite pelas regras do banco (admin com código; titular da família);
@@ -38,13 +38,17 @@ Cada etapa é enviada para revisão e só entra depois de aprovada.
 - Testes: banco 28, app 25 (inclui leitura do IBGE com respostas imitadas), percurso completo
   com os e-mails de verdade na caixa de teste, e leitura ao vivo do IBGE no CI.
 
-## Etapa 4 — Operação
-- Backup diário criptografado e teste de restauração.
-- Aplicação das mudanças do banco pelo GitHub, com aprovação.
-- Planilha "real app" (Apps Script), hospedagem das telas, envio de e-mails (Brevo).
-- Agendamentos diários no Supabase: IPCA, limpeza das contas e dos acessos com mais de 45 dias.
-- Textos dos e-mails e endereço do app no projeto hospedado.
-- Rascunho da política de privacidade e dos termos de uso, para revisão jurídica.
+## Etapa 4 — Operação (esta)
+- Exportação dos dados da família por qualquer membro (JSON completo e registros em CSV).
+- Agendamentos diários no Supabase: IPCA, exclusão das contas na fila e limpeza dos acessos.
+- Backup diário criptografado (age) num repositório privado; 35 dias e um por mês por 12 meses;
+  restauração testada no CI a cada mudança.
+- Publicação pelo GitHub: homologação a cada mudança aprovada; produção só com aprovação.
+  Banco, funções do servidor, login (só convite, senha forte, autenticador, e-mails em português,
+  Brevo quando configurada), cofre dos agendamentos e telas na Cloudflare Pages com cabeçalhos de segurança.
+- Planilha "real app": script do Google Apps Script (`apps-script/real-app.gs`).
+- Rascunhos da política de privacidade e dos termos de uso, para revisão jurídica.
+- Guia das contas, segredos e rotinas: `docs/operacao.md`.
 
 ## Etapa 5 — Validação
 - Uso pela família do administrador; depois, piloto com até cerca de 20 famílias.

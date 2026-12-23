@@ -1,0 +1,60 @@
+name: Backup diário
+
+# Todo dia às 3h23 de Brasília: copia os dados do banco de produção, criptografa com a chave
+# pública do administrador e guarda no repositório privado de backups.
+# Enquanto os segredos não existirem, o backup avisa e não faz nada.
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Backup criptografado do banco de produção
+    runs-on: ubuntu-latest
+    environment: backup
+    timeout-minutes: 20
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+      AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
+      BACKUP_REPO: ${{ vars.BACKUP_REPO }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confere a configuração
+        id: cfg
+        run: |
+          faltam=""
+          for v in DB_URL BACKUP_TOKEN AGE_RECIPIENT BACKUP_REPO; do [ -n "${!v}" ] || faltam="$faltam $v"; done
+          if [ -n "$faltam" ]; then
+            echo "::warning::Backup ainda não configurado (faltam:$faltam). Veja docs/operacao.md."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Ferramentas (age e pg_dump 17)
+        if: steps.cfg.outputs.ok == 'true'
+        run: |
+          sudo apt-get install -y -q age >/dev/null
+          docker pull -q postgres:17 >/dev/null
+      - name: Gera o backup criptografado
+        if: steps.cfg.outputs.ok == 'true'
+        run: PG_DUMP="docker run --rm --network host -i postgres:17 pg_dump" bash scripts/backup.sh saida
+      - name: Guarda no repositório de backups (35 dias e o 1º de cada mês por 12 meses)
+        if: steps.cfg.outputs.ok == 'true'
+        run: |
+          git clone -q --depth 1 "https://x-access-token:${BACKUP_TOKEN}@github.com/${BACKUP_REPO}.git" destino
+          mkdir -p destino/backups
+          cp saida/* destino/backups/
+          bash scripts/backup-retencao.sh destino/backups
+          cd destino
+          git add -A backups
+          git -c user.name="Real backup" -c user.email="noreply@anthropic.com" commit -q -m "Backup $(date -u +%F)" || echo "nada novo"
+          git push -q

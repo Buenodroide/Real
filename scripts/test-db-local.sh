@@ -16,4 +16,5 @@ PSQL="psql -v ON_ERROR_STOP=1 -q -h $DIR -p $PORT -U postgres"
 $PSQL -c "create database real_teste"
 $PSQL -d real_teste -f tests/db/auth-stub.sql
 for f in supabase/migrations/*.sql; do $PSQL -d real_teste -f "$f"; done
-DATABASE_URL="postgresql://postgres@localhost:$PORT/real_teste?host=$DIR" node --test tests/db/rls.test.mjs
+DATABASE_URL="postgresql://postgres@localhost:$PORT/real_teste?host=$DIR" node --test tests/db/rls.test.mjs | tee $DIR/node.out | grep -E "^(not ok|# (pass|fail))"
+PSQL="psql -h $DIR -p $PORT -U postgres" DB_URL="postgresql://postgres@localhost:$PORT/real_teste?host=$DIR" bash scripts/test-backup.sh

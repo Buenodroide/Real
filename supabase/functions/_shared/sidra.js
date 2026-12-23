@@ -78,11 +78,20 @@ export const urlCategorias = () => `${SIDRA}/p/last%201/c315/all`;
 export const urlValores = (mapa, meses = 48) => `${SIDRA}/p/last%20${meses}/c315/${[...new Set(Object.values(mapa))].join(',')}`;
 
 // busca e converte; fetchFn permite testar sem rede
-export async function baixarIpca(fetchFn = fetch, meses = 48) {
+export async function baixarIpca(fetchFn = fetch, meses = 48, { tentativas = 4, espera = 5000 } = {}) {
+  // o IBGE às vezes recusa (403/429/5xx) quando recebe muitas consultas: tenta de novo com espera
   const get = async (u) => {
-    const r = await fetchFn(u, { headers: { accept: 'application/json' } });
-    if (!r.ok) throw new Error(`IBGE respondeu ${r.status}.`);
-    return r.json();
+    let ultimo;
+    for (let t = 0; t < tentativas; t++) {
+      if (t) await new Promise((s) => setTimeout(s, espera * 2 ** (t - 1)));
+      try {
+        const r = await fetchFn(u, { headers: { accept: 'application/json', 'user-agent': 'Real (app de financas familiares; IPCA diario)' } });
+        if (r.ok) return r.json();
+        ultimo = new Error(`IBGE respondeu ${r.status}.`);
+        if (![403, 408, 429, 500, 502, 503, 504].includes(r.status)) break;
+      } catch (e) { ultimo = e instanceof Error ? e : new Error(String(e)); }
+    }
+    throw ultimo;
   };
   const { mapa, faltam } = mapearCodigos(await get(urlCategorias()));
   if (!mapa.geral) throw new Error('Índice geral não encontrado na resposta do IBGE.');
