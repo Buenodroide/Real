@@ -179,6 +179,7 @@ test('sem a verificação em duas etapas, o administrador não administra', asyn
   };
   await denied(sem("select public.admin_invite_family('x9@exemplo.com')"), /Somente o administrador/);
   await denied(sem('select * from public.report_users()'), /Somente o administrador/);
+  await denied(sem('select public.admin_new_report_key()'), /Somente o administrador/);
   assert.equal((await sem('select * from public.families')).rowCount, 1, 'só a própria família');
   assert.equal((await sem('select * from public.whoami()')).rows[0].is_admin, true, 'o app sabe que deve pedir o código');
 });
@@ -338,4 +339,84 @@ test('excluir uma família apaga dados, membros e acessos dela', async () => {
     assert.equal(n, 0, t);
   }
   assert.equal((await db.query('select count(*)::int n from public.entries where family_id = $1', [F1])).rows[0].n, 1);
+});
+
+// ---------------------------------------------------------------- Etapa 3
+async function asService(sql, params = []) {
+  await db.query('begin');
+  try {
+    await db.query("set local role service_role; select set_config('request.jwt.claims', '{\"role\":\"service_role\"}', true)");
+    const r = await db.query(sql, params);
+    await db.query('commit');
+    return r;
+  } catch (e) { await db.query('rollback'); throw e; }
+}
+const fila = async () => (await db.query('select user_id from public.auth_cleanup order by user_id')).rows.map((r) => r.user_id);
+
+test('contas a excluir: família excluída entra na fila; membros e admin nunca', async () => {
+  const q = await fila();
+  assert.ok(q.includes(U.tiF2[0]) && q.includes(U.edF2[0]), 'membros da família excluída');
+  assert.ok(!q.includes(U.admin[0]) && !q.includes(U.edF1[0]));
+  const pend = (await asService('select * from public.cleanup_pending() p')).rows.map((r) => Object.values(r)[0]);
+  assert.ok(pend.includes(U.tiF2[0]));
+  // se a pessoa voltou a ser membro (convidada de novo), não é apagada
+  await db.query("insert into public.members (family_id, user_id, email, name, role) values ($1, $2, $3, 'volta', 'editor')", [F1, U.edF2[0], U.edF2[1]]);
+  const pend2 = (await asService('select * from public.cleanup_pending() p')).rows.map((r) => Object.values(r)[0]);
+  assert.ok(!pend2.includes(U.edF2[0]), 'membro de novo não sai da fila para exclusão');
+  await db.query('delete from public.members where user_id = $1', [U.edF2[0]]);
+  await asService('select public.cleanup_done($1)', [U.tiF2[0]]);
+  assert.ok(!(await fila()).includes(U.tiF2[0]));
+});
+
+test('contas a excluir: membro removido e convite cancelado; o app não vê nem mexe na fila', async () => {
+  await asCommit('admin', "select public.remove_member($1)", [U.leF1[0]]);
+  assert.ok((await fila()).includes(U.leF1[0]));
+  const id = (await asCommit('admin', "select public.admin_invite_family('novo3@exemplo.com') id")).rows[0].id;
+  await asCommit('admin', 'select public.admin_cancel_invite($1)', [id]);
+  assert.ok((await fila()).includes(U.out3[0]));
+  for (const who of ['admin', 'edF1', 'anon']) {
+    await denied(as(who, 'select * from public.auth_cleanup'));
+    await denied(as(who, 'select * from public.cleanup_pending()'));
+    await denied(as(who, 'select public.cleanup_done($1)', [U.edF1[0]]));
+    await denied(as(who, "select * from public.auth_user_by_email('editor1@exemplo.com')"));
+    await denied(as(who, 'select public.queue_auth_cleanup($1)', [U.edF1[0]]));
+  }
+  const r = (await asService("select * from public.auth_user_by_email('EDITOR1@exemplo.com')")).rows[0];
+  assert.equal(r.in_use, true);
+  await db.query('insert into public.members (family_id, user_id, email, name, role) values ($1, $2, $3, $4, $5)', [F1, U.leF1[0], U.leF1[1], 'leF1', 'leitura']);
+});
+
+test('chave da planilha: só o admin gera; vale uma por vez; revogada para de funcionar', async () => {
+  await denied(as('edF1', 'select public.admin_new_report_key()'));
+  const k1 = (await asCommit('admin', 'select public.admin_new_report_key() k')).rows[0].k;
+  assert.match(k1, /^real_[0-9a-f]{64}$/);
+  assert.equal((await db.query('select count(*)::int n from public.report_keys where key_hash::text like $1', ['%' + k1 + '%'])).rows[0].n, 0, 'a chave não fica guardada');
+  const rel = (await as('anon', 'select public.report_by_key($1) r', [k1])).rows[0].r;
+  assert.ok(rel.usuarios.some((u) => u.email === 'editor1@exemplo.com'));
+  assert.ok(Array.isArray(rel.acessos));
+  const txt = JSON.stringify(rel);
+  for (const proibido of ['segredo', '12345', 'cats', 'ip']) assert.ok(!new RegExp('"' + proibido + '"|' + proibido + ' F').test(txt), 'sem dados financeiros: ' + proibido);
+  await denied(as('anon', "select public.report_by_key('real_errada')"));
+  await denied(as('anon', 'select public.report_by_key(null)'));
+  const k2 = (await asCommit('admin', 'select public.admin_new_report_key() k')).rows[0].k;
+  await denied(as('anon', 'select public.report_by_key($1)', [k1]), /revogada/);
+  assert.ok((await as('anon', 'select public.report_by_key($1) r', [k2])).rows[0].r.usuarios.length > 0);
+  assert.equal((await as('admin', 'select * from public.admin_report_key_status()')).rows[0].ativa, true);
+  await asCommit('admin', 'select public.admin_revoke_report_key()');
+  await denied(as('anon', 'select public.report_by_key($1)', [k2]), /revogada/);
+  assert.equal((await as('admin', 'select * from public.admin_report_key_status()')).rows[0].ativa, false);
+  for (const who of ['edF1', 'anon']) await denied(as(who, 'select * from public.report_keys'));
+});
+
+test('IPCA: só a função do servidor grava; app só lê', async () => {
+  await denied(as('edF1', "select public.ipca_store('[]'::jsonb)"));
+  await denied(as('anon', "select public.ipca_store('[]'::jsonb)"));
+  await denied(as('edF1', "insert into public.ipca values ('geral', '2026-10-01', 1)"));
+  const rows = [{ item: 'geral', month: '2026-10-01', value: 0.09 }, { item: 'geral', month: '2026-11-01', value: 0.39 }, { item: 'aluguel', month: '2026-11-01', value: 0.5 }];
+  assert.equal((await asService('select public.ipca_store($1::jsonb) n', [JSON.stringify(rows)])).rows[0].n, 2, 'o mês repetido igual não regrava');
+  const st = (await as('edF1', 'select * from public.ipca_fetch')).rows[0];
+  assert.equal(st.ok, true); assert.equal(st.last_month.toISOString().slice(0, 7), '2026-11');
+  await asService("select public.ipca_fetch_failed('IBGE fora do ar')");
+  assert.equal((await as('edF1', 'select ok from public.ipca_fetch')).rows[0].ok, false);
+  assert.equal((await as('edF1', "select count(*)::int n from public.ipca")).rows[0].n, 3);
 });

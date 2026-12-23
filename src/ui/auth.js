@@ -181,3 +181,23 @@ export function Seguranca({ auth, fatores, onFechar }) {
         h('button', { class: 'b2', style: 'flex:1', onClick: onFechar }, 'Fechar'),
         h('button', { class: 'b2', style: 'flex:1;color:#ff5a5a', onClick: () => auth.sair() }, 'Sair do Real'))));
 }
+
+// chave nova da planilha "real app": mostrada uma única vez
+export function ChaveNova({ chave, url, anon, onFechar }) {
+  const [copiado, setCopiado] = useState('');
+  const copiar = (rotulo, txt) => navigator.clipboard?.writeText(txt).then(() => setCopiado(rotulo + ' copiada.'), () => setCopiado('Não foi possível copiar: selecione e copie à mão.'));
+  const linha = (rotulo, txt) => h('div', { class: 'card', style: 'margin-top:8px' },
+    h('b', null, rotulo),
+    h('p', { class: 'num', style: 'margin:4px 0 8px;word-break:break-all;white-space:normal;font-size:12.5px', 'aria-label': rotulo }, txt),
+    h('button', { class: 'b2', onClick: () => copiar(rotulo, txt) }, 'Copiar'));
+  return h('div', { class: 'ov', style: 'position:fixed' },
+    h('div', { class: 'sh', role: 'dialog', 'aria-label': 'Nova chave da planilha' },
+      h('b', { style: 'font-size:17px' }, 'Nova chave da planilha “real app”'),
+      h('p', { style: 'margin:6px 0 0' }, 'Copie a chave agora: por segurança, ela não será mostrada de novo. A chave anterior parou de funcionar.'),
+      h('p', { class: 'mut', style: 'margin:6px 0 0' }, 'Na planilha, abra Extensões › Apps Script › Configurações do projeto › Propriedades do script e cole os três valores abaixo. Esta chave só lê o relatório de uso: nenhum dado financeiro.'),
+      linha('Chave da planilha', chave),
+      linha('Endereço do Real', url),
+      linha('Chave pública do app', anon),
+      copiado && h('p', { class: 'mut', role: 'status', style: 'margin:8px 0 0' }, copiado),
+      h('button', { class: 'go', style: 'margin-top:14px', onClick: onFechar }, 'Já copiei, fechar')));
+}

@@ -8,7 +8,7 @@ Cada etapa é enviada para revisão e só entra depois de aprovada.
 - RLS em todas as tabelas e 19 testes de acesso indevido.
 - CI no GitHub e verificação de chaves no código.
 
-## Etapa 2 — Telas ligadas ao banco (esta)
+## Etapa 2 — Telas ligadas ao banco (concluída)
 - Telas aprovadas rodando como app (mesmo modelo do protótipo, desenhado com Preact).
 - Entrar, recuperar senha por e-mail, criar senha pelo link do convite, Google Authenticator
   (ligar, desligar, código ao entrar). Administração exige o código também no banco.
@@ -23,17 +23,27 @@ Cada etapa é enviada para revisão e só entra depois de aprovada.
 - Testes: regras (120), estado e sincronização (19), acesso indevido (24) e percurso completo
   no navegador contra o Supabase local.
 
-## Etapa 3 — Rotinas no servidor
-- Envio dos convites por e-mail (hoje o convite fica registrado, mas o e-mail ainda não sai)
-  e exclusão das contas de login junto com a família.
-- IPCA real do IBGE (SIDRA, tabela 7060), diário, no lugar dos índices simulados da Análise de gastos.
-- Chave própria e revogável para a planilha "real app" e a função que ela lê.
-- Fontes servidas pelo próprio app (sem depender do Google Fonts).
+## Etapa 3 — Rotinas no servidor (esta)
+- Funções do servidor no Supabase (a chave administrativa fica só no cofre do Supabase):
+  - **convite**: envia o e-mail de nova família ou de novo membro, só para quem enxerga o
+    convite pelas regras do banco (admin com código; titular da família);
+  - **limpar-contas**: exclui as contas de login de família excluída, membro removido ou
+    convite cancelado (o banco nunca põe na fila um membro ou administrador);
+  - **ipca**: lê o IPCA no IBGE (SIDRA, tabela 7060) e grava no banco, no máximo a cada 6 horas.
+- E-mails em português: convite, nova senha e aviso de senha alterada.
+- Análise de gastos com o IPCA real; sem índices gravados, nada é simulado.
+- Chave própria e revogável da planilha "real app" (mostrada uma vez; o banco guarda só o hash)
+  e a função que a planilha lê (só nomes, e-mails, papéis e acessos).
+- Fontes servidas pelo próprio app e política de conteúdo: o app só fala com o próprio Supabase.
+- Testes: banco 28, app 25 (inclui leitura do IBGE com respostas imitadas), percurso completo
+  com os e-mails de verdade na caixa de teste, e leitura ao vivo do IBGE no CI.
 
 ## Etapa 4 — Operação
 - Backup diário criptografado e teste de restauração.
 - Aplicação das mudanças do banco pelo GitHub, com aprovação.
-- Planilha "real app", hospedagem das telas, envio de e-mails.
+- Planilha "real app" (Apps Script), hospedagem das telas, envio de e-mails (Brevo).
+- Agendamentos diários no Supabase: IPCA, limpeza das contas e dos acessos com mais de 45 dias.
+- Textos dos e-mails e endereço do app no projeto hospedado.
 - Rascunho da política de privacidade e dos termos de uso, para revisão jurídica.
 
 ## Etapa 5 — Validação

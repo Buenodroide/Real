@@ -106,10 +106,22 @@ export async function aplicarAcao(app, fn, ok, { executar, recarregar, traduz })
   for (const k of UI_KEYS) ui[k] = depois[k];
   if (!ops.length) { app.up((s) => { fn(s.plat, s); }); if (ok) app.toast(ok); return; }
   try {
-    for (const [name, args] of ops) await executar(name, args);
-    if (ok) app.toast(ok);
+    let aviso = null;
+    for (const [name, args] of ops) { const m = await executar(name, args); if (typeof m === 'string') aviso = m; }
+    if (aviso || ok) app.toast(aviso || ok);
   } catch (e) {
     app.toast(traduz ? traduz(e) : e.message);
   }
   await recarregar(ui);
+}
+
+// depois de cada função do banco: e-mail do convite e exclusão das contas de login
+export function aposOperacao(name, args, result) {
+  if (name === 'admin_invite_family') return [['convite', { tipo: 'familia', id: result }]];
+  if (name === 'admin_resend_invite') return [['convite', { tipo: 'familia', id: args.p_id }]];
+  if (name === 'invite_member') return [['convite', { tipo: 'membro', id: result }]];
+  if (['admin_delete_family', 'admin_cancel_invite', 'cancel_member_invite', 'remove_member', 'admin_remove_member'].includes(name)) {
+    return [['limpar-contas', {}]];
+  }
+  return [];
 }

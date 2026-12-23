@@ -1,14 +1,14 @@
 // Ponto de entrada do app: login, família e telas aprovadas ligadas ao banco.
-import { Component as PreactComponent, h, render } from 'preact';
+import { Component as PreactComponent, Fragment, h, render } from 'preact';
 import { makeCore } from '../core/real-core.cjs';
 import { renderTemplate } from './render.js';
 import TEMPLATE from './template.gen.json';
-import { makeClient, familyApi, rpc, whoami, myInvite } from '../data/api.js';
+import { makeClient, familyApi, rpc, whoami, myInvite, funcao, carregarIpca } from '../data/api.js';
 import { FamilySync, reapply } from '../data/sync.js';
 import { realSeed, hojeLocal } from '../data/real-seed.js';
 import { loadState, familyDoc, prefsOf, FAMILY_KEYS, PREF_KEYS } from '../data/split.js';
-import { montarPlat, carregarPlat, aplicarAcao } from '../data/plat.js';
-import { Entrar, Esqueci, NovaSenha, Codigo, BoasVindas, Aviso, Seguranca, traduz } from './auth.js';
+import { montarPlat, carregarPlat, aplicarAcao, aposOperacao } from '../data/plat.js';
+import { Entrar, Esqueci, NovaSenha, Codigo, BoasVindas, Aviso, Seguranca, ChaveNova, traduz } from './auth.js';
 import { valorFalado, vozDisponivel, ouvir } from './voz.js';
 
 class Tela extends PreactComponent {
@@ -21,6 +21,8 @@ if (/service_role/.test(atob((CHAVE_SB.split('.')[1] || '').replace(/-/g, '+').r
   throw new Error('Chave administrativa no app: montagem recusada.');
 }
 const sb = URL_SB ? makeClient(URL_SB, CHAVE_SB) : null;
+// sem os índices do IBGE carregados, nada de índice simulado: a Análise espera os dados
+core.setIpca({});
 const prefsKey = (uid) => 'real:prefs:' + uid;
 const lerPrefs = (uid) => { try { return JSON.parse(localStorage.getItem(prefsKey(uid)) || '{}'); } catch { return {}; } };
 const pick = (o, keys) => { const r = {}; for (const k of keys) if (o[k] !== undefined) r[k] = o[k]; return r; };
@@ -43,6 +45,12 @@ class RealApp extends core.Component {
     this._ro = null;
   }
 
+  render() {
+    const tela = super.render();
+    if (!this.state.chaveNova) return tela;
+    return h(Fragment, null, tela, h(ChaveNova, { chave: this.state.chaveNova, url: URL_SB, anon: CHAVE_SB, onFechar: () => this.setState({ chaveNova: null }) }));
+  }
+
   get podeGravar() { return this.props.eu.role === 'titular' || this.props.eu.role === 'editor'; }
 
   componentDidMount() {
@@ -56,6 +64,16 @@ class RealApp extends core.Component {
     window.addEventListener('beforeunload', this._unload);
     rpc(sb, 'log_access').catch(() => {});
     this.carregarPlat();
+    this.carregarIpca();
+  }
+
+  // IPCA do IBGE guardado no banco (a função do servidor atualiza uma vez por dia)
+  async carregarIpca() {
+    try {
+      const { dados, status } = await carregarIpca(sb);
+      core.setIpca(dados);
+      this.setState({ ipcaSt: status || null });
+    } catch { /* sem índices: a Análise mostra que ainda não há meses divulgados */ }
   }
 
   componentWillUnmount() {
@@ -118,15 +136,33 @@ class RealApp extends core.Component {
 
   async carregarPlat(ui) {
     try {
-      const dados = await carregarPlat(sb, this.props.adminOk);
+      const [dados, chave] = await Promise.all([
+        carregarPlat(sb, this.props.adminOk),
+        this.props.adminOk ? rpc(sb, 'admin_report_key_status').then((r) => (Array.isArray(r) ? r[0] : r) || null) : null,
+      ]);
+      // monta depois de tudo chegar, para não perder o que a pessoa digitou enquanto isso
       const P = montarPlat(dados, this.props.eu, Object.assign({}, this.state.plat || {}, ui || {}));
-      this.setState({ plat: P });
+      this.setState({ plat: P, chave });
     } catch (e) { this.toast(traduz(e)); }
   }
 
   pd(fn, ok) {
     return aplicarAcao(this, fn, ok, {
-      executar: (name, args) => rpc(sb, name, args),
+      executar: async (name, args) => {
+        const r = await rpc(sb, name, args);
+        let aviso = null;
+        for (const [fn, body] of aposOperacao(name, args, r)) {
+          if (fn === 'limpar-contas') { funcao(sb, fn, body).catch(() => {}); continue; }
+          try {
+            const d = await funcao(sb, fn, body);
+            if (d && d.message) aviso = d.message;
+          } catch (e) {
+            aviso = 'O convite foi registrado, mas o e-mail não saiu: ' + e.message +
+              (name === 'invite_member' ? ' Cancele o convite e convide de novo para tentar outra vez.' : ' Use “Reenviar” para tentar de novo.');
+          }
+        }
+        return aviso;
+      },
       recarregar: (ui) => this.carregarPlat(ui),
       traduz,
     });
@@ -162,10 +198,23 @@ class RealApp extends core.Component {
     v.close = () => { if (this._parar) { this._parar(); this._parar = null; } fecharVoz(); };
     if (Array.isArray(v.pad)) v.pad = v.pad.map((k) => (k.mic ? Object.assign({}, k, { p: () => this.ditar((c) => this.setState((s) => ({ L: Object.assign({}, s.L, { cents: c }) }))) }) : k));
     if (Array.isArray(v.rpad)) v.rpad = v.rpad.map((k) => (k.mic ? Object.assign({}, k, { p: () => this.ditar((c) => this.setState({ recCents: c, modal: null })) }) : k));
-    // administração: sem chave da planilha nesta etapa; "Atualizar agora" busca de novo no banco
+    // administração: chave da planilha de verdade; "Atualizar agora" busca de novo no banco
     if (v.plat) {
+      const ch = S.chave, ativa = !!(ch && ch.ativa);
+      const quando = (d) => new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
       Object.assign(v.plat, {
-        key: false, noKey: false, keyTxt: '', keyC: '#8696aa',
+        key: ativa, noKey: !!ch && !ativa, keyC: ativa ? '#8696aa' : '#ff5a5a',
+        keyTxt: !ch ? '' : ativa
+          ? 'Chave da planilha ativa (só leitura deste relatório)' + (ch.usada ? ' · última leitura pela planilha em ' + quando(ch.usada) + '.' : ' · a planilha ainda não leu com esta chave.')
+          : 'Nenhuma chave ativa: a planilha não recebe dados até você gerar uma chave.',
+        revoke: async () => {
+          try { await rpc(sb, 'admin_revoke_report_key'); this.toast('Chave revogada. A planilha não recebe mais dados.'); } catch (e) { this.toast(traduz(e)); }
+          this.carregarPlat();
+        },
+        newKey: async () => {
+          try { const k = await rpc(sb, 'admin_new_report_key'); this.setState({ chaveNova: k }); } catch (e) { this.toast(traduz(e)); }
+          this.carregarPlat();
+        },
         upd: async () => { await this.carregarPlat(); this.toast('Dados atualizados.'); },
       });
     }

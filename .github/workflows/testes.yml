@@ -57,7 +57,7 @@ jobs:
         with:
           version: 2.122.1
       - name: Sobe o Supabase (banco, login, API e caixa de e-mails de teste)
-        run: supabase start -x studio,imgproxy,storage-api,logflare,vector,edge-runtime,realtime,supavisor,postgres-meta
+        run: supabase start -x studio,imgproxy,storage-api,logflare,vector,realtime,supavisor,postgres-meta
       - name: Lê os endereços e chaves locais (só existem nesta máquina de teste)
         run: |
           supabase status -o env > .sb.env
@@ -87,6 +87,17 @@ jobs:
           name: telas-da-falha
           path: e2e-*.png
           if-no-files-found: ignore
+
+  ibge:
+    name: IPCA ao vivo no IBGE (aviso, não bloqueia)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/ibge-ao-vivo.mjs
 
   segredos:
     name: Nenhuma chave no código

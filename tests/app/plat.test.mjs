@@ -97,3 +97,15 @@ test('operacoes sem mudança não chama o banco', () => {
   const P = montarPlat(dados, eu);
   assert.deepEqual(operacoes(P, JSON.parse(JSON.stringify(P))), []);
 });
+
+test('depois das funções do banco: e-mail do convite e limpeza das contas', async () => {
+  const { aposOperacao } = await import('../../src/data/plat.js');
+  assert.deepEqual(aposOperacao('admin_invite_family', { p_email: 'a@b.com' }, 'id1'), [['convite', { tipo: 'familia', id: 'id1' }]]);
+  assert.deepEqual(aposOperacao('admin_resend_invite', { p_id: 'id2' }, null), [['convite', { tipo: 'familia', id: 'id2' }]]);
+  assert.deepEqual(aposOperacao('invite_member', { p_email: 'a@b.com', p_role: 'editor' }, 'id3'), [['convite', { tipo: 'membro', id: 'id3' }]]);
+  for (const n of ['admin_delete_family', 'admin_cancel_invite', 'cancel_member_invite', 'remove_member', 'admin_remove_member']) {
+    assert.deepEqual(aposOperacao(n, {}, null), [['limpar-contas', {}]], n);
+  }
+  assert.deepEqual(aposOperacao('set_member_role', {}, null), []);
+  assert.deepEqual(aposOperacao('admin_set_family_status', {}, null), []);
+});

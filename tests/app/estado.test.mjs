@@ -77,3 +77,17 @@ test('diferença do extrato: novos, alterados e apagados; ordem estável', () =>
   assert.deepEqual(r.upserts, []);
   assert.deepEqual(r.deletes, ['a']);
 });
+
+test('IPCA do banco substitui os índices simulados; sem dados, nada é inventado', async () => {
+  const { makeCore } = (await import('../../src/core/real-core.cjs')).default;
+  const c = makeCore(class { constructor(p) { this.props = p; } });
+  const S = { today: '2026-12-23' };
+  assert.equal(c.ipcaOut(S, 2026 * 12 + 10), true, 'protótipo: simulado');
+  c.setIpca({});
+  assert.equal(c.ipcaOut(S, 2026 * 12 + 10), false, 'sem dados do IBGE, mês não divulgado');
+  assert.equal(c.ipcaLast(S) < 2023 * 12, true);
+  c.setIpca({ geral: { '2026-10': 0.09, '2026-11': 0.39 } });
+  assert.equal(c.ipcaOut(S, 2026 * 12 + 10), true, 'novembro divulgado');
+  assert.equal(c.ipcaOut(S, 2026 * 12 + 11), false, 'dezembro ainda não');
+  assert.equal(c.ipcaLast(S), 2026 * 12 + 10);
+});

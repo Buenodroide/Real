@@ -11,7 +11,7 @@ import pg from 'pg';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 
-const { API_URL, SERVICE_ROLE_KEY, DB_URL, MAILPIT_URL } = process.env;
+const { API_URL, SERVICE_ROLE_KEY, ANON_KEY, DB_URL, MAILPIT_URL } = process.env;
 const APP = process.env.APP_URL || 'http://127.0.0.1:3000/';
 const SENHA = 'Senha-Forte-123';
 const admin = createClient(API_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -71,14 +71,26 @@ async function lancar(p, digitos, categoria, forma = 'Pix conta principal') {
   await p.getByRole('button', { name: 'Sim', exact: true }).click();
   await toast(p, /Lançado em/);
 }
-async function linkDeConvite(email) {
-  const { data, error } = await admin.auth.admin.generateLink({ type: 'invite', email, options: { redirectTo: APP } });
-  if (error) throw error;
-  return data.properties.action_link;
+// lê na caixa de e-mails de teste (Mailpit) o link do e-mail mais recente com esse assunto
+async function linkDoEmail(email, assunto, depoisDe = 0) {
+  for (let i = 0; i < 40; i++) {
+    const r = await (await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${email} subject:"${assunto}"`)}`)).json();
+    const m = (r.messages || []).find((x) => new Date(x.Created).getTime() >= depoisDe);
+    if (m) {
+      const full = await (await fetch(`${MAILPIT_URL}/api/v1/message/${m.ID}`)).json();
+      const found = (full.HTML || full.Text || '').match(/https?:\/\/[^"'\s<>]+verify[^"'\s<>]+/);
+      if (found) return { link: found[0].replace(/&amp;/g, '&'), texto: full.Text || '', html: full.HTML || '' };
+    }
+    await new Promise((s) => setTimeout(s, 750));
+  }
+  throw new Error(`O e-mail "${assunto}" não chegou para ${email}.`);
 }
+const linkDeConvite = async (email) => (await linkDoEmail(email, 'Convite para o Real')).link;
 async function aceitarConviteComoMembro(email, nome) {
   const p = await pagina(nome);
-  await p.goto(await linkDeConvite(email));
+  const em = await linkDoEmail(email, 'Convite para o Real');
+  assert.match(em.html, /família <strong>Família Teste<\/strong>/, 'o e-mail do membro diz a família');
+  await p.goto(em.link);
   await p.getByText('Crie sua senha').waitFor();
   await p.getByLabel('Nova senha', { exact: true }).fill(SENHA);
   await p.getByLabel('Repita a nova senha', { exact: true }).fill(SENHA);
@@ -206,17 +218,7 @@ try {
   await pr.getByLabel('E-mail').fill('editor1@exemplo.com');
   await pr.getByRole('button', { name: 'Enviar link' }).click();
   await toast(pr, /você vai receber um link/);
-  let link = null;
-  for (let i = 0; i < 30 && !link; i++) {
-    const r = await (await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent('to:editor1@exemplo.com')}`)).json();
-    const m = (r.messages || [])[0];
-    if (m) {
-      const full = await (await fetch(`${MAILPIT_URL}/api/v1/message/${m.ID}`)).json();
-      const found = (full.HTML || full.Text || '').match(/https?:\/\/[^"'\s<>]+verify[^"'\s<>]+/);
-      if (found) link = found[0].replace(/&amp;/g, '&');
-    }
-    if (!link) await new Promise((r) => setTimeout(r, 1000));
-  }
+  const { link } = await linkDoEmail('editor1@exemplo.com', 'Nova senha do Real');
   assert.ok(link, 'e-mail de recuperação chegou');
   await pr.goto(link);
   await pr.getByText('Crie uma nova senha').waitFor();
@@ -242,6 +244,52 @@ try {
   await toast(pa, /Família reativada/);
   await pt.reload();
   await pt.getByRole('button', { name: 'Lançar' }).first().waitFor({ timeout: 20000 });
+
+  passo('chave da planilha: gerada uma vez, lê só o relatório de uso, revogada para de funcionar');
+  const lerRelatorio = (k) => fetch(`${API_URL}/rest/v1/rpc/report_by_key`, {
+    method: 'POST', headers: { apikey: ANON_KEY, authorization: `Bearer ${ANON_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ p_key: k }) });
+  await pa.getByRole('button', { name: 'Gerar nova chave' }).click();
+  const chave = (await pa.getByLabel('Chave da planilha', { exact: true }).textContent()).trim();
+  assert.match(chave, /^real_[0-9a-f]{64}$/);
+  await pa.getByRole('button', { name: 'Já copiei, fechar' }).click();
+  const rel = await (await lerRelatorio(chave)).json();
+  assert.ok(rel.usuarios.some((u) => u.email === 'titular1@exemplo.com'), 'relatório lista os usuários');
+  assert.ok(!/4590|Compras|Farmácia/.test(JSON.stringify(rel)), 'relatório sem dados financeiros');
+  assert.equal((await lerRelatorio('real_' + '0'.repeat(64))).status >= 400, true, 'chave errada não lê');
+  await pa.getByRole('button', { name: 'Revogar chave da planilha' }).click();
+  await toast(pa, /Chave revogada/);
+  assert.equal((await lerRelatorio(chave)).status >= 400, true, 'chave revogada não lê');
+
+  passo('convite cancelado: a conta de login criada pelo convite é excluída');
+  await pa.getByLabel('E-mail do titular').fill('desistiu@exemplo.com');
+  await pa.getByRole('button', { name: 'Enviar convite' }).click();
+  await toast(pa, /Convite enviado para desistiu@exemplo.com/);
+  await linkDoEmail('desistiu@exemplo.com', 'Convite para o Real');
+  assert.equal((await q1("select count(*)::int n from auth.users where email = 'desistiu@exemplo.com'")).n, 1);
+  // abre o convite na lista (não o aviso na tela, que também mostra o e-mail)
+  await pa.locator('button[aria-label="Detalhes da família"]', { hasText: /desistiu/i }).first().click();
+  await pa.getByRole('button', { name: 'Cancelar convite' }).click();
+  await esperarBanco(async () => (await q1("select count(*)::int n from auth.users where email = 'desistiu@exemplo.com'")).n === 0, 'conta do convite cancelado excluída');
+
+  passo('IPCA: a função do servidor consulta o IBGE e a Análise de gastos usa os índices');
+  const ri = await fetch(`${API_URL}/functions/v1/ipca`, { method: 'POST', headers: { authorization: `Bearer ${ANON_KEY}` } });
+  const ji = await ri.json().catch(() => ({}));
+  console.log('  resposta da função ipca:', ri.status, JSON.stringify(ji).slice(0, 300));
+  if (ri.ok) {
+    assert.ok((await q1("select count(*)::int n from public.ipca where item = 'geral'")).n >= 24, 'IPCA geral gravado');
+  } else {
+    // IBGE fora do alcance nesta execução: registra a falha e segue com índices gravados aqui
+    assert.equal((await q1('select ok from public.ipca_fetch')).ok, false, 'falha registrada');
+    await db.query("insert into public.ipca (item, month, value) select 'geral', d::date, 0.3 from generate_series('2023-01-01'::date, '2026-11-01', '1 month') d on conflict do nothing");
+  }
+  await pt.reload();
+  await pt.getByRole('button', { name: 'Plano $' }).first().click();
+  await pt.getByText('Mais', { exact: true }).first().click();
+  const analise = pt.getByText('Análise de gastos', { exact: true }).first();
+  if (!(await analise.isVisible())) await pt.getByText('Gráficos', { exact: true }).first().click();
+  await analise.click();
+  await pt.getByText(/Fonte: IBGE \(SIDRA, tabela 7060\)/).waitFor();
 
   passo('registros de acesso aparecem para o admin, sem dados financeiros');
   const acessos = (await q1('select count(*)::int n from public.access_log')).n;

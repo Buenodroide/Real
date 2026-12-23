@@ -58,3 +58,26 @@ export async function whoami(sb) {
 export async function myInvite(sb) {
   return (await rpc(sb, 'my_invite'))[0] || null;
 }
+
+// chama uma função do servidor (Edge Function) com o login de quem está usando o app
+export async function funcao(sb, nome, body) {
+  const { data, error } = await sb.functions.invoke(nome, { body: body || {} });
+  if (error) {
+    let msg = error.message || 'Erro no servidor';
+    try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch { /* sem corpo */ }
+    throw new Error(msg);
+  }
+  return data;
+}
+
+// IPCA guardado no banco: { item: { 'AAAA-MM': variação % } } e a situação da última atualização
+export async function carregarIpca(sb) {
+  const out = {};
+  for (let from = 0; ; from += PAGE) {
+    const rows = check(await sb.from('ipca').select('item, month, value').order('month').order('item').range(from, from + PAGE - 1));
+    for (const r of rows) (out[r.item] = out[r.item] || {})[String(r.month).slice(0, 7)] = Number(r.value);
+    if (rows.length < PAGE) break;
+  }
+  const st = check(await sb.from('ipca_fetch').select('fetched_at, last_month, ok, message').maybeSingle());
+  return { dados: out, status: st };
+}
