@@ -32,7 +32,7 @@ async function as(who, sql, params = []) {
     } else {
       const [id, email] = U[who];
       await db.query('set local role authenticated');
-      await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: id, email, role: 'authenticated' })]);
+      await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: id, email, role: 'authenticated', aal: who === 'admin' || who === 'adminAal2' ? 'aal2' : 'aal1' })]);
     }
     const r = await db.query(sql, params);
     await db.query('rollback');
@@ -48,7 +48,7 @@ async function asCommit(who, sql, params = []) {
   try {
     const [id, email] = U[who];
     await db.query('set local role authenticated');
-    await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: id, email, role: 'authenticated' })]);
+    await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: id, email, role: 'authenticated', aal: who === 'admin' || who === 'adminAal2' ? 'aal2' : 'aal1' })]);
     const r = await db.query(sql, params);
     await db.query('commit');
     return r;
@@ -166,6 +166,21 @@ test('quem não é administrador não usa as funções de administração', asyn
   assert.equal((await as('tiF2', 'select * from public.platform_invites')).rowCount, 0);
   await denied(as('tiF2', 'select public.purge_access_log()'), /permission denied/);
   await denied(as('tiF2', 'select public.remove_member_core($1, $2)', [F2, U.edF2[0]]), /permission denied/);
+});
+
+test('sem a verificação em duas etapas, o administrador não administra', async () => {
+  const sem = async (sql, p = []) => {
+    await db.query('begin');
+    try {
+      await db.query('set local role authenticated');
+      await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: U.admin[0], email: U.admin[1], role: 'authenticated', aal: 'aal1' })]);
+      return await db.query(sql, p);
+    } finally { await db.query('rollback'); }
+  };
+  await denied(sem("select public.admin_invite_family('x9@exemplo.com')"), /Somente o administrador/);
+  await denied(sem('select * from public.report_users()'), /Somente o administrador/);
+  assert.equal((await sem('select * from public.families')).rowCount, 1, 'só a própria família');
+  assert.equal((await sem('select * from public.whoami()')).rows[0].is_admin, true, 'o app sabe que deve pedir o código');
 });
 
 test('administrador não suspende nem exclui a própria família', async () => {

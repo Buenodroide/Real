@@ -95,3 +95,23 @@ end $$;
 drop policy "convites de membros: titular da família" on public.family_invites;
 create policy "convites de membros: titular da família ou admin" on public.family_invites
   for select to authenticated using (public.my_role(family_id) = 'titular' or public.is_platform_admin());
+
+-- a área de administração exige a verificação em duas etapas (Google Authenticator):
+-- sem ela, o administrador é tratado como um membro comum da própria família
+create or replace function public.is_platform_admin() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.platform_admins a where a.user_id = auth.uid())
+     and coalesce(auth.jwt() ->> 'aal', '') = 'aal2'
+$$;
+
+-- whoami diz se a pessoa é administradora mesmo antes da verificação, para o app pedir o código
+create or replace function public.whoami()
+returns table (family_id uuid, family_name text, family_status text, role text, is_admin boolean, email text, name text)
+language sql stable security definer set search_path = '' as $$
+  select f.id, f.name, f.status, m.role,
+         exists (select 1 from public.platform_admins a where a.user_id = auth.uid()),
+         coalesce(m.email, public.jwt_email()), coalesce(m.name, '')
+    from (select 1) one
+    left join public.members m on m.user_id = auth.uid()
+    left join public.families f on f.id = m.family_id
+$$;
