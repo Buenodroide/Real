@@ -54,7 +54,11 @@ jobs:
             echo "::warning::Ambiente ainda não configurado (faltam:$faltam). Nada foi publicado. Veja docs/operacao.md."
             echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          case "$SUPABASE_ANON_KEY" in *service_role*) echo "::error::SUPABASE_ANON_KEY não pode ser a chave administrativa."; exit 1;; esac
+          # a chave do app precisa ser a "anon" (legada, começa com eyJ): nunca a administrativa
+          if ! node -e "const p=JSON.parse(Buffer.from(process.env.SUPABASE_ANON_KEY.split('.')[1],'base64url'));process.exit(p.role==='anon'?0:1)" 2>/dev/null; then
+            echo "::error::SUPABASE_ANON_KEY precisa ser a chave 'anon public' (aba Legacy API Keys, começa com eyJ). Nunca a service_role nem a sb_secret."
+            exit 1
+          fi
           [ -n "$SMTP_USER" ] || echo "::warning::E-mails ainda sem a Brevo: o Supabase envia pelo servidor padrão, com limite baixo (só para testes)."
           echo "ok=true" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
