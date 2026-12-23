@@ -10,7 +10,7 @@
 // - Só lançamentos? Vão sem conferir a versão (dois membros lançando ao mesmo tempo é normal).
 // - Sem conexão: as mudanças ficam pendentes e são reenviadas.
 // - A cada intervalo, confere se outro membro mudou algo (rev) e pede recarga (onRemote).
-import { familyDoc, diffLed } from './split.js';
+import { familyDoc, diffLed, canon } from './split.js';
 
 export const CONFLITO = /Outro membro salvou/;
 
@@ -28,12 +28,12 @@ export class FamilySync {
   reset(loaded) {
     this.version = loaded.version;
     this.rev = loaded.rev;
-    this.savedDoc = loaded.doc && loaded.doc.scr ? JSON.stringify(loaded.doc) : null;
+    this.savedDoc = loaded.doc && loaded.doc.scr ? canon(loaded.doc) : null;
     this.saved = new Map();
     this.seqs = new Map();
     let max = -1;
     for (const e of loaded.entries) {
-      this.saved.set(e.id, JSON.stringify(e.data));
+      this.saved.set(e.id, canon(e.data));
       this.seqs.set(e.id, e.seq);
       if (e.seq > max) max = e.seq;
     }
@@ -44,7 +44,7 @@ export class FamilySync {
   // o que ainda não foi gravado
   pending(S) {
     const doc = familyDoc(S);
-    const docJ = JSON.stringify(doc);
+    const docJ = canon(JSON.parse(JSON.stringify(doc)));
     const d = diffLed(this.saved, this.seqs, this.nextSeq, S.led);
     return { doc: docJ === this.savedDoc ? null : doc, docJ, ...d };
   }
@@ -75,7 +75,7 @@ export class FamilySync {
         this.version = r.version;
         this.rev = r.rev;
         if (p.doc) this.savedDoc = p.docJ;
-        for (const u of p.upserts) { this.saved.set(u.id, JSON.stringify(u.data)); this.seqs.set(u.id, u.seq); }
+        for (const u of p.upserts) { this.saved.set(u.id, canon(u.data)); this.seqs.set(u.id, u.seq); }
         for (const id of p.deletes) { this.saved.delete(id); this.seqs.delete(id); }
         this.nextSeq = Math.max(this.nextSeq, p.nextSeq);
         if (this.failures) { this.failures = 0; this.hooks.onOnline && this.hooks.onOnline(); }
@@ -103,7 +103,12 @@ export class FamilySync {
   async check() {
     if (this.inflight || this.hasPending()) return false;
     const r = await this.api.rev();
-    if (r && Number(r.rev) !== Number(this.rev)) {
+    if (!r) {
+      // a família sumiu do alcance (suspensa, membro removido): o app reavalia o acesso
+      this.hooks.onLost && (await this.hooks.onLost());
+      return true;
+    }
+    if (Number(r.rev) !== Number(this.rev)) {
       this.hooks.onRemote && (await this.hooks.onRemote());
       return true;
     }

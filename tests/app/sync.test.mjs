@@ -4,14 +4,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FamilySync, reapply } from '../../src/data/sync.js';
 
+// imita o jsonb: devolve os objetos com as chaves em outra ordem
+const reordena = (v) => Array.isArray(v) ? v.map(reordena) : v && typeof v === 'object'
+  ? Object.fromEntries(Object.keys(v).sort().reverse().map((k) => [k, reordena(v[k])])) : v;
+
 class FakeServer {
   constructor() { this.doc = {}; this.version = 1; this.rev = 1; this.entries = new Map(); this.down = false; }
   api() {
     const s = this;
     return {
       async load() {
-        return { doc: structuredClone(s.doc), version: s.version, rev: s.rev,
-          entries: [...s.entries.values()].sort((a, b) => a.seq - b.seq).map((e) => structuredClone(e)) };
+        return { doc: reordena(s.doc), version: s.version, rev: s.rev,
+          entries: [...s.entries.values()].sort((a, b) => a.seq - b.seq).map((e) => ({ id: e.id, seq: e.seq, data: reordena(e.data) })) };
       },
       async save(doc, version, upserts, deletes) {
         if (s.down) throw new TypeError('Failed to fetch');
@@ -113,4 +117,24 @@ test('apagar e alterar registros; a ordem de entrada é mantida', async () => {
   assert.deepEqual(l.entries.map((e) => [e.id, e.data.v]), [['r1', 9], ['r3', 3]]);
   a.S.led.push(buy('r4', 4)); a.sync.latest = a.S; await a.sync.flush();
   assert.deepEqual((await srv.api().load()).entries.map((e) => e.id), ['r1', 'r3', 'r4']);
+});
+
+test('abrir o app sem mudar nada não grava (chaves reordenadas pelo banco)', async () => {
+  const srv = new FakeServer();
+  const a = await device(srv);
+  a.S.cats = [{ id: 'c1', n: 'Compras', v: 100, g: 'g1' }]; a.S.led.push(buy('z1', 7)); a.sync.latest = a.S; await a.sync.flush();
+  const v = srv.version, r = srv.rev;
+  const b = await device(srv);
+  assert.equal(b.sync.hasPending(b.S), false);
+  b.sync.latest = b.S; await b.sync.flush();
+  assert.equal(srv.version, v); assert.equal(srv.rev, r);
+});
+
+test('família suspensa com o app aberto: o app reavalia o acesso', async () => {
+  const srv = new FakeServer();
+  let lost = 0;
+  const a = await device(srv, { onLost: () => lost++ });
+  const api = srv.api(); api.rev = async () => null; a.sync.api = api;
+  assert.equal(await a.sync.check(), true);
+  assert.equal(lost, 1);
 });

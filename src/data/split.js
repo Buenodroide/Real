@@ -49,7 +49,7 @@ export function diffLed(saved, seqs, nextSeq, led) {
   let seq = nextSeq;
   for (const e of led) {
     seen.add(e.id);
-    const j = JSON.stringify(e);
+    const j = canon(e);
     if (saved.get(e.id) === j) continue;
     let s = seqs.get(e.id);
     if (s == null) { s = seq++; }
@@ -58,4 +58,14 @@ export function diffLed(saved, seqs, nextSeq, led) {
   const deletes = [];
   for (const id of saved.keys()) if (!seen.has(id)) deletes.push(id);
   return { upserts, deletes, nextSeq: seq };
+}
+
+// JSON com as chaves em ordem: o banco (jsonb) devolve os objetos com as chaves reordenadas,
+// então comparar o texto puro acusaria mudança onde não há
+export function canon(v) {
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+  if (v && typeof v === 'object') {
+    return '{' + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+  }
+  return JSON.stringify(v === undefined ? null : v);
 }

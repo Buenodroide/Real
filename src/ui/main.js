@@ -281,15 +281,20 @@ class Raiz extends PreactComponent {
       const inicial = loadState(realSeed(core, hoje), loaded.doc, loaded.entries, lerPrefs(eu.user_id));
       inicial.today = hoje;
       const app = { eu, api, inicial, adminOk: w.is_admin && aal2, adminSemCodigo: w.is_admin && !aal2, fatores };
+      // recarrega; se a família não estiver mais acessível (suspensa, removida), volta à entrada
+      const recarregarOuReavaliar = async (c) => {
+        try { await this.ref?.recarregar(c); return true; } catch { await this.iniciar(); return false; }
+      };
       app.sync = new FamilySync(api, {
         onConflict: async (c) => {
-          await this.ref?.recarregar(c);
+          if (!(await recarregarOuReavaliar(c))) return;
           if (c.docChanged) this.ref?.toast('Outro membro salvou alterações antes de você. Os dados foram recarregados: confira e refaça a última alteração da configuração. Seus lançamentos foram mantidos.');
         },
-        onRemote: async () => { await this.ref?.recarregar(); },
+        onRemote: () => recarregarOuReavaliar(),
+        onLost: () => this.iniciar(),
         onOffline: (n) => { if (n === 1) this.ref?.toast('Sem conexão: suas alterações serão enviadas assim que a internet voltar.'); },
         onOnline: () => this.ref?.toast('Conexão de volta: alterações enviadas.'),
-        onError: (m) => { this.ref?.toast(traduz({ message: m })); this.ref?.recarregar(); },
+        onError: (m) => { this.ref?.toast(traduz({ message: m })); recarregarOuReavaliar(); },
       });
       app.sync.reset(loaded);
       this.setState({ tela: 'app', app });

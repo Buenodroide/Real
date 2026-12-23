@@ -179,6 +179,14 @@ try {
   await pt.getByRole('button', { name: 'Plano $' }).first().click();
   await pt.getByText('4.942', { exact: true }).first().waitFor({ timeout: 15000 });
 
+  passo('abrir o app de novo não grava nada');
+  const antes = await q1('select version, rev from public.family_state where family_id = $1', [ft]);
+  await pt.reload();
+  await pt.getByRole('button', { name: 'Lançar' }).first().waitFor({ timeout: 20000 });
+  await pt.waitForTimeout(2500);
+  const depois = await q1('select version, rev from public.family_state where family_id = $1', [ft]);
+  assert.deepEqual(depois, antes, 'abrir o app não deve gravar');
+
   passo('leitura aceita e não consegue lançar');
   const pl = await aceitarConviteComoMembro('leitor1@exemplo.com', 'Léo');
   await pl.getByRole('button', { name: 'Lançar' }).first().click();
@@ -228,6 +236,8 @@ try {
   await toast(pa, /Família suspensa/);
   await pt.reload();
   await pt.getByText('Acesso suspenso').waitFor();
+  await p2.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await p2.getByText('Acesso suspenso').waitFor({ timeout: 15000 });
   await pa.getByRole('button', { name: 'Reativar' }).click();
   await toast(pa, /Família reativada/);
   await pt.reload();

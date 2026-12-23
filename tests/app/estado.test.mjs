@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import core from '../../src/core/real-core.cjs';
 import { realSeed } from '../../src/data/real-seed.js';
-import { familyDoc, loadState, diffLed, prefsOf, FAMILY_KEYS } from '../../src/data/split.js';
+import { familyDoc, loadState, diffLed, prefsOf, FAMILY_KEYS, canon } from '../../src/data/split.js';
 
 const PAGES = ['lancar', 'plano', 'rd', 'extras', 'ia', 'parc', 'prog', 'graf', 'inflacao', 'reserva', 'futuro', 'gp', 'proj', 'padrao', 'saldo', 'cred', 'config', 'admin'];
 
@@ -68,7 +68,7 @@ test('diferença do extrato: novos, alterados e apagados; ordem estável', () =>
   const a = { id: 'a', t: 'buy', v: 1 }, b = { id: 'b', t: 'buy', v: 2 };
   let r = diffLed(new Map(), new Map(), 0, [a, b]);
   assert.deepEqual(r.upserts.map((u) => [u.id, u.seq]), [['a', 0], ['b', 1]]);
-  const saved = new Map([['a', JSON.stringify(a)], ['b', JSON.stringify(b)]]);
+  const saved = new Map([['a', canon(a)], ['b', canon(b)]]);
   const seqs = new Map([['a', 0], ['b', 1]]);
   r = diffLed(saved, seqs, 2, [a, { ...b, v: 3 }, { id: 'c', t: 'buy', v: 4 }]);
   assert.deepEqual(r.upserts.map((u) => [u.id, u.seq]), [['b', 1], ['c', 2]]);
