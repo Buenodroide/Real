@@ -97,6 +97,9 @@ jobs:
 
   ibge:
     name: IPCA ao vivo no IBGE (aviso, não bloqueia)
+    # uma consulta por mudança: no pedido de revisão o mesmo commit já roda pelo push, e duas
+    # consultas simultâneas fazem o IBGE recusar (403)
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
