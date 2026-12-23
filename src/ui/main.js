@@ -185,6 +185,7 @@ class RealApp extends core.Component {
 // ---------------------------------------------------------------- entrada e escolha da tela
 
 const veioDeConvite = /type=invite/.test(location.hash);
+const veioDeRecuperacao = /type=recovery/.test(location.hash);
 
 class Raiz extends PreactComponent {
   state = { tela: 'carregando', aviso: null, fatores: [], seg: false };
@@ -260,6 +261,7 @@ class Raiz extends PreactComponent {
       if (!session) return this.setState({ tela: 'entrar' });
       this.auth.email = session.user.email;
       if (veioDeConvite && !this._senhaFeita) return this.setState({ tela: 'senhaConvite' });
+      if (veioDeRecuperacao && !this._senhaFeita) return this.setState({ tela: 'novaSenha' });
       const fatores = await this.lerFatores();
       const { data: nivel } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
       if (nivel && nivel.nextLevel === 'aal2' && nivel.currentLevel !== 'aal2') return this.setState({ tela: 'codigo' });
@@ -302,7 +304,7 @@ class Raiz extends PreactComponent {
       case 'carregando': return h(Aviso, { titulo: 'Abrindo o Real…', texto: 'Carregando os dados da sua família.' });
       case 'entrar': return h(Entrar, { auth: this.auth, onEsqueci: () => this.setState({ tela: 'esqueci' }) });
       case 'esqueci': return h(Esqueci, { auth: this.auth, onVoltar: () => this.setState({ tela: 'entrar' }) });
-      case 'novaSenha': return h(NovaSenha, { auth: this.auth, onPronto: () => { history.replaceState(null, '', location.pathname); this.iniciar(); } });
+      case 'novaSenha': return h(NovaSenha, { auth: this.auth, onPronto: () => { this._senhaFeita = true; history.replaceState(null, '', location.pathname); this.iniciar(); } });
       case 'senhaConvite': return h(NovaSenha, { auth: this.auth, titulo: 'Crie sua senha', texto: 'Esta senha é só sua. Cada pessoa da família entra com o próprio e-mail.',
         onPronto: () => { this._senhaFeita = true; history.replaceState(null, '', location.pathname); this.iniciar(); } });
       case 'codigo': return h(Codigo, { auth: this.auth, onSair: sair });

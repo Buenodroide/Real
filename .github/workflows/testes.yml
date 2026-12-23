@@ -42,6 +42,52 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: npm run test:db
 
+  ponta-a-ponta:
+    name: App de ponta a ponta (login, convites, gravação) no Supabase local
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Sobe o Supabase (banco, login, API e caixa de e-mails de teste)
+        run: supabase start -x studio,imgproxy,storage-api,logflare,vector,edge-runtime,realtime,supavisor,postgres-meta
+      - name: Lê os endereços e chaves locais (só existem nesta máquina de teste)
+        run: |
+          supabase status -o env > .sb.env
+          set -a; . ./.sb.env; set +a
+          echo "API_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "DB_URL=$DB_URL" >> "$GITHUB_ENV"
+          echo "MAILPIT_URL=${MAILPIT_URL:-$INBUCKET_URL}" >> "$GITHUB_ENV"
+          echo "::add-mask::$SERVICE_ROLE_KEY"
+          echo "SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+          echo "ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          rm .sb.env
+      - name: Monta o app apontando para o Supabase local
+        run: REAL_SUPABASE_URL=$API_URL REAL_SUPABASE_ANON_KEY=$ANON_KEY npm run build
+      - name: Navegador
+        run: |
+          npm i --no-save playwright@1
+          npx playwright install --with-deps chromium
+      - name: Percurso completo
+        run: |
+          node tests/e2e/servir.mjs &
+          sleep 1
+          node tests/e2e/fluxo.mjs
+      - name: Telas no momento da falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telas-da-falha
+          path: e2e-*.png
+          if-no-files-found: ignore
+
   segredos:
     name: Nenhuma chave no código
     runs-on: ubuntu-latest
