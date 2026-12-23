@@ -32,7 +32,7 @@ async function as(who, sql, params = []) {
     } else {
       const [id, email] = U[who];
       await db.query('set local role authenticated');
-      await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: id, email, role: 'authenticated' })]);
+      await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: id, email, role: 'authenticated', aal: who === 'admin' || who === 'adminAal2' ? 'aal2' : 'aal1' })]);
     }
     const r = await db.query(sql, params);
     await db.query('rollback');
@@ -48,7 +48,7 @@ async function asCommit(who, sql, params = []) {
   try {
     const [id, email] = U[who];
     await db.query('set local role authenticated');
-    await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: id, email, role: 'authenticated' })]);
+    await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: id, email, role: 'authenticated', aal: who === 'admin' || who === 'adminAal2' ? 'aal2' : 'aal1' })]);
     const r = await db.query(sql, params);
     await db.query('commit');
     return r;
@@ -168,6 +168,21 @@ test('quem não é administrador não usa as funções de administração', asyn
   await denied(as('tiF2', 'select public.remove_member_core($1, $2)', [F2, U.edF2[0]]), /permission denied/);
 });
 
+test('sem a verificação em duas etapas, o administrador não administra', async () => {
+  const sem = async (sql, p = []) => {
+    await db.query('begin');
+    try {
+      await db.query('set local role authenticated');
+      await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: U.admin[0], email: U.admin[1], role: 'authenticated', aal: 'aal1' })]);
+      return await db.query(sql, p);
+    } finally { await db.query('rollback'); }
+  };
+  await denied(sem("select public.admin_invite_family('x9@exemplo.com')"), /Somente o administrador/);
+  await denied(sem('select * from public.report_users()'), /Somente o administrador/);
+  assert.equal((await sem('select * from public.families')).rowCount, 1, 'só a própria família');
+  assert.equal((await sem('select * from public.whoami()')).rows[0].is_admin, true, 'o app sabe que deve pedir o código');
+});
+
 test('administrador não suspende nem exclui a própria família', async () => {
   await denied(as('admin', 'select public.admin_set_family_status($1, $2)', [F1, 'suspensa']), /própria família/);
   await denied(as('admin', 'select public.admin_delete_family($1)', [F1]), /própria família/);
@@ -256,6 +271,64 @@ test('registros de acesso: o usuário registra, só o administrador lê, 45 dias
 
 test('IPCA: qualquer usuário logado lê', async () => {
   assert.equal((await as('leF1', 'select * from public.ipca')).rowCount, 1);
+});
+
+test('gravação do app: configuração e registros juntos, com versão', async () => {
+  const st = async () => (await db.query('select version, rev, doc from public.family_state where family_id = $1', [F2])).rows[0];
+  const s0 = await st();
+  const ups = [{ id: 'buy:x1', seq: 10, data: { id: 'buy:x1', t: 'buy', dt: '2026-12-20', v: 500 } }];
+  const r = (await asCommit('tiF2', 'select * from public.save_family($1, $2, $3, $4)', [{ cats: ['C'] }, s0.version, JSON.stringify(ups), null])).rows[0];
+  assert.equal(r.version, s0.version + 1);
+  assert.equal(Number(r.rev), Number(s0.rev) + 1);
+  const e = (await db.query("select seq, created_by, data from public.entries where family_id = $1 and id = 'buy:x1'", [F2])).rows[0];
+  assert.equal(Number(e.seq), 10);
+  assert.equal(e.created_by, U.tiF2[0]);
+  // versão velha: nada é gravado, nem os registros
+  const ups2 = [{ id: 'buy:x2', seq: 11, data: { id: 'buy:x2', t: 'buy', dt: '2026-12-20', v: 1 } }];
+  await denied(as('edF2', 'select * from public.save_family($1, $2, $3, $4)', [{ cats: ['D'] }, s0.version, JSON.stringify(ups2), null]), /Outro membro salvou/);
+  assert.equal((await db.query("select count(*)::int n from public.entries where family_id = $1 and id = 'buy:x2'", [F2])).rows[0].n, 0);
+  // só registros: grava mesmo com versão velha, e conta a mudança
+  const r2 = (await asCommit('edF2', 'select * from public.save_family(null, $1, $2, $3)', [s0.version, JSON.stringify(ups2), ['buy:x1']])).rows[0];
+  assert.equal(r2.version, s0.version + 1);
+  assert.equal(Number(r2.rev), Number(s0.rev) + 2);
+  const ids = (await db.query('select id from public.entries where family_id = $1 order by id', [F2])).rows.map((x) => x.id);
+  assert.ok(ids.includes('buy:x2') && !ids.includes('buy:x1'));
+  assert.deepEqual((await st()).doc, { cats: ['C'] });
+});
+
+test('gravação do app: evento automático repetido não duplica nem muda o autor', async () => {
+  const ev = [{ id: 'vir:c1:24323', seq: 5, data: { id: 'vir:c1:24323', t: 'vir', dt: '2026-12-27', v: 100 } }];
+  await asCommit('tiF2', 'select * from public.save_family(null, 0, $1, null)', [JSON.stringify(ev)]);
+  await asCommit('edF2', 'select * from public.save_family(null, 0, $1, null)', [JSON.stringify(ev)]);
+  const rows = (await db.query("select created_by from public.entries where family_id = $1 and id = 'vir:c1:24323'", [F2])).rows;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].created_by, U.tiF2[0]);
+});
+
+test('gravação do app: leitura, família suspensa e outra família não gravam', async () => {
+  const ev = JSON.stringify([{ id: 'buy:z9', seq: 1, data: { id: 'buy:z9', t: 'buy', dt: '2026-12-20', v: 1 } }]);
+  await denied(as('leF1', 'select * from public.save_family(null, 0, $1, null)', [ev]), /Sem permissão/);
+  await denied(as('out2', 'select * from public.save_family(null, 0, $1, null)', [ev]), /Sem permissão/);
+  await asCommit('admin', 'select public.admin_set_family_status($1, $2)', [F2, 'suspensa']);
+  await denied(as('edF2', 'select * from public.save_family(null, 0, $1, null)', [ev]), /Sem permissão/);
+  await asCommit('admin', 'select public.admin_set_family_status($1, $2)', [F2, 'ativa']);
+  // o registro sempre vai para a família de quem grava: editor da F2 apagando ids da F1 não apaga nada da F1
+  await asCommit('edF2', 'select * from public.save_family(null, 0, null, $1)', [['buy:1']]);
+  assert.equal((await db.query("select count(*)::int n from public.entries where family_id = $1 and id = 'buy:1'", [F1])).rows[0].n, 1);
+  await denied(as('edF2', "select * from public.save_family(null, 0, '[{\"id\":\"a\",\"data\":\"x\"}]', null)"), /inválido/);
+});
+
+test('whoami e convite pendente', async () => {
+  const w = (await as('edF2', 'select * from public.whoami()')).rows[0];
+  assert.equal(w.family_id, F2); assert.equal(w.role, 'editor'); assert.equal(w.is_admin, false);
+  assert.equal((await as('admin', 'select * from public.whoami()')).rows[0].is_admin, true);
+  const n = (await as('out3', 'select * from public.whoami()')).rows[0];
+  assert.equal(n.family_id, null);
+  await asCommit('tiF2', 'select public.invite_member($1, $2)', [U.out3[1], 'editor']);
+  const inv = (await as('out3', 'select * from public.my_invite()')).rows;
+  assert.deepEqual(inv, [{ kind: 'membro', family_name: 'Família 2', role: 'editor', expired: false }]);
+  assert.equal((await as('admin', 'select * from public.family_invites where email = $1 and status = $2', [U.out3[1], 'pendente'])).rowCount, 1);
+  assert.equal((await as('edF2', 'select * from public.family_invites')).rowCount, 0);
 });
 
 test('excluir uma família apaga dados, membros e acessos dela', async () => {

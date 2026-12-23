@@ -1,0 +1,266 @@
+// Teste de ponta a ponta contra o Supabase local (supabase start), com o app montado e aberto
+// num navegador de verdade. Roda no CI. Variáveis: API_URL, SERVICE_ROLE_KEY, DB_URL, MAILPIT_URL, APP_URL.
+//
+// Percurso: administrador liga o Google Authenticator e entra com código; convida um titular;
+// o titular abre o link do convite, cria a senha e a família, faz a configuração e lança;
+// convida editor e leitura; o editor lança e o titular vê; a leitura não consegue alterar;
+// recuperação de senha por e-mail; família suspensa perde o acesso e volta ao reativar.
+import { chromium } from 'playwright';
+import { createClient } from '@supabase/supabase-js';
+import pg from 'pg';
+import crypto from 'node:crypto';
+import assert from 'node:assert/strict';
+
+const { API_URL, SERVICE_ROLE_KEY, DB_URL, MAILPIT_URL } = process.env;
+const APP = process.env.APP_URL || 'http://127.0.0.1:3000/';
+const SENHA = 'Senha-Forte-123';
+const admin = createClient(API_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+const db = new pg.Client({ connectionString: DB_URL });
+const passo = (t) => console.log('\n▶ ' + t);
+const q1 = async (sql, p = []) => (await db.query(sql, p)).rows[0];
+
+// código do Google Authenticator (TOTP, RFC 6238)
+function totp(secret, t = Date.now()) {
+  const al = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const c of secret.replace(/=+$/, '').toUpperCase()) bits += al.indexOf(c).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const ctr = Buffer.alloc(8); ctr.writeBigUInt64BE(BigInt(Math.floor(t / 30000)));
+  const hm = crypto.createHmac('sha1', key).update(ctr).digest();
+  const o = hm[hm.length - 1] & 15;
+  return String((hm.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
+}
+const proximaJanela = async () => { const r = 30000 - (Date.now() % 30000); await new Promise((s) => setTimeout(s, r + 1500)); };
+
+const browser = await chromium.launch();
+const erros = [];
+async function pagina(nome) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: 'pt-BR' });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => erros.push(`[${nome}] ${e.message}`));
+  p.on('console', (m) => { if (m.type() === 'error' && !/fonts\.g|ERR_FAILED|status of 4\d\d/.test(m.text())) erros.push(`[${nome}] ${m.text()}`); });
+  await p.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort());
+  p.nome = nome;
+  return p;
+}
+const toast = async (p, re) => { await p.getByText(re).first().waitFor({ timeout: 15000 }); };
+async function entrar(p, email, senha = SENHA) {
+  await p.goto(APP);
+  await p.getByLabel('E-mail', { exact: true }).fill(email);
+  await p.getByLabel('Senha', { exact: true }).fill(senha);
+  await p.getByRole('button', { name: 'Entrar', exact: true }).click();
+}
+// responde "Sim" às perguntas de receita que aparecem ao abrir
+async function responderReceitas(p) {
+  for (let i = 0; i < 6; i++) {
+    const b = p.getByRole('button', { name: 'Sim', exact: true });
+    if (await b.count() && await b.first().isVisible()) { await b.first().click(); await p.waitForTimeout(300); } else break;
+  }
+}
+async function pularConfiguracao(p) {
+  await p.getByText('Pular tudo').click();
+  await toast(p, /Configuração genérica aplicada/);
+  await responderReceitas(p);
+}
+async function lancar(p, digitos, categoria, forma = 'Pix conta principal') {
+  await p.getByRole('button', { name: 'Lançar' }).first().click();
+  for (const d of digitos) await p.getByRole('button', { name: d, exact: true }).click();
+  await p.getByText(categoria, { exact: true }).first().click();
+  await p.getByText(forma, { exact: true }).first().click();
+  await p.locator('button.go').click();
+  await p.getByRole('button', { name: 'Sim', exact: true }).click();
+  await toast(p, /Lançado em/);
+}
+async function linkDeConvite(email) {
+  const { data, error } = await admin.auth.admin.generateLink({ type: 'invite', email, options: { redirectTo: APP } });
+  if (error) throw error;
+  return data.properties.action_link;
+}
+async function aceitarConviteComoMembro(email, nome) {
+  const p = await pagina(nome);
+  await p.goto(await linkDeConvite(email));
+  await p.getByText('Crie sua senha').waitFor();
+  await p.getByLabel('Nova senha', { exact: true }).fill(SENHA);
+  await p.getByLabel('Repita a nova senha', { exact: true }).fill(SENHA);
+  await p.getByRole('button', { name: 'Salvar senha' }).click();
+  await p.getByText('Boas-vindas ao Real').waitFor();
+  await p.getByLabel('Seu nome').fill(nome);
+  await p.getByRole('button', { name: 'Entrar na família' }).click();
+  return p;
+}
+const esperarBanco = async (fn, msg, ms = 15000) => {
+  const t0 = Date.now();
+  for (;;) { if (await fn()) return; if (Date.now() - t0 > ms) throw new Error('Não aconteceu no banco: ' + msg); await new Promise((r) => setTimeout(r, 400)); }
+};
+
+try {
+  await db.connect();
+
+  passo('preparação: administrador da plataforma com a própria família');
+  const { data: au, error: e1 } = await admin.auth.admin.createUser({ email: 'admin@exemplo.com', password: SENHA, email_confirm: true });
+  if (e1) throw e1;
+  const fa = (await q1("insert into public.families (name) values ('Família Admin') returning id")).id;
+  await db.query("insert into public.members (family_id, user_id, email, name, role) values ($1, $2, 'admin@exemplo.com', 'Admin', 'titular')", [fa, au.user.id]);
+  await db.query('insert into public.family_state (family_id) values ($1)', [fa]);
+  await db.query('insert into public.platform_admins values ($1)', [au.user.id]);
+
+  passo('admin entra, conclui a configuração e não vê a Administração sem o código');
+  const pa = await pagina('admin');
+  await entrar(pa, 'admin@exemplo.com');
+  await pularConfiguracao(pa);
+  assert.equal(await pa.getByRole('button', { name: 'Admin' }).count(), 0, 'sem verificação em duas etapas, nada de Administração');
+
+  passo('admin liga o Google Authenticator');
+  await pa.getByRole('button', { name: 'Config.' }).first().click();
+  await pa.getByText('Segurança e verificação em duas etapas').click();
+  await pa.getByRole('button', { name: 'Ligar', exact: true }).click();
+  const chaveTxt = await pa.getByText('Ou digite a chave:').textContent();
+  const segredo = chaveTxt.replace('Ou digite a chave:', '').trim();
+  await pa.getByLabel('Código').fill(totp(segredo));
+  await pa.getByRole('button', { name: 'Confirmar' }).click();
+  await toast(pa, /Verificação em duas etapas ligada/);
+  await pa.getByRole('button', { name: 'Sair do Real' }).click();
+  await pa.getByRole('button', { name: 'Entrar', exact: true }).waitFor();
+
+  passo('admin entra de novo: o app pede o código e libera a Administração');
+  await entrar(pa, 'admin@exemplo.com');
+  await pa.getByText('Verificação em duas etapas').waitFor();
+  await proximaJanela();
+  await pa.getByLabel('Código').fill(totp(segredo));
+  await pa.getByRole('button', { name: 'Confirmar' }).click();
+  await pa.getByRole('button', { name: 'Admin' }).first().click();
+  await pa.getByText('Liberar nova família').waitFor();
+
+  passo('admin convida um titular');
+  await pa.getByLabel('E-mail do titular').fill('titular1@exemplo.com');
+  await pa.getByRole('button', { name: 'Enviar convite' }).click();
+  await toast(pa, /Convite enviado para titular1@exemplo.com/);
+  await esperarBanco(async () => (await q1("select count(*)::int n from public.platform_invites where email = 'titular1@exemplo.com' and status = 'pendente'")).n === 1, 'convite de família');
+
+  passo('titular abre o link do convite, cria a senha e a família');
+  const pt = await pagina('titular');
+  await pt.goto(await linkDeConvite('titular1@exemplo.com'));
+  await pt.getByText('Crie sua senha').waitFor();
+  await pt.getByLabel('Nova senha', { exact: true }).fill('fraca');
+  await pt.getByLabel('Repita a nova senha', { exact: true }).fill('fraca');
+  await pt.getByRole('button', { name: 'Salvar senha' }).click();
+  await toast(pt, /pelo menos 10 caracteres/);
+  await pt.getByLabel('Nova senha', { exact: true }).fill(SENHA);
+  await pt.getByLabel('Repita a nova senha', { exact: true }).fill(SENHA);
+  await pt.getByRole('button', { name: 'Salvar senha' }).click();
+  await pt.getByText('Boas-vindas ao Real').waitFor();
+  await pt.getByLabel('Nome da família').fill('Família Teste');
+  await pt.getByLabel('Seu nome').fill('Tita');
+  await pt.getByRole('button', { name: 'Criar família' }).click();
+  await pularConfiguracao(pt);
+  const ft = (await q1("select id from public.families where name = 'Família Teste'")).id;
+  await esperarBanco(async () => (await q1('select version from public.family_state where family_id = $1', [ft])).version >= 2, 'configuração salva');
+
+  passo('titular lança uma compra e ela fica gravada');
+  await lancar(pt, ['4', '5', '9', '0'], 'Compras');
+  await esperarBanco(async () => (await q1("select count(*)::int n from public.entries where family_id = $1 and t = 'buy' and (data->>'v')::int = 4590", [ft])).n === 1, 'compra do titular');
+
+  passo('titular convida editor e leitura');
+  await pt.getByRole('button', { name: 'Config.' }).first().click();
+  for (const [email, papel] of [['editor1@exemplo.com', 'editor'], ['leitor1@exemplo.com', 'leitura']]) {
+    await pt.getByLabel('E-mail do novo membro').fill(email);
+    await pt.getByLabel('Papel do novo membro').selectOption(papel);
+    await pt.getByRole('button', { name: 'Convidar' }).click();
+    await toast(pt, new RegExp('Convite enviado para ' + email));
+  }
+  await esperarBanco(async () => (await q1("select count(*)::int n from public.family_invites where family_id = $1 and status = 'pendente'", [ft])).n === 2, 'convites de membros');
+
+  passo('editor aceita, lança, e o titular vê a mudança');
+  const pe = await aceitarConviteComoMembro('editor1@exemplo.com', 'Edu');
+  await responderReceitas(pe);
+  await lancar(pe, ['1', '2', '0', '0'], 'Farmácia');
+  await esperarBanco(async () => (await q1("select count(*)::int n from public.entries where family_id = $1 and t = 'buy'", [ft])).n === 2, 'compra do editor');
+  await pt.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await pt.getByRole('button', { name: 'Plano $' }).first().click();
+  await pt.getByText('4.942', { exact: true }).first().waitFor({ timeout: 15000 });
+
+  passo('abrir o app de novo não grava nada');
+  const antes = await q1('select version, rev from public.family_state where family_id = $1', [ft]);
+  await pt.reload();
+  await pt.getByRole('button', { name: 'Lançar' }).first().waitFor({ timeout: 20000 });
+  await pt.waitForTimeout(2500);
+  const depois = await q1('select version, rev from public.family_state where family_id = $1', [ft]);
+  assert.deepEqual(depois, antes, 'abrir o app não deve gravar');
+
+  passo('leitura aceita e não consegue lançar');
+  const pl = await aceitarConviteComoMembro('leitor1@exemplo.com', 'Léo');
+  await pl.getByRole('button', { name: 'Lançar' }).first().click();
+  for (const d of ['5', '0', '0']) await pl.getByRole('button', { name: d, exact: true }).click();
+  await pl.getByText('Compras', { exact: true }).first().click();
+  await pl.getByText('Pix conta principal', { exact: true }).first().click();
+  await pl.locator('button.go').click();
+  await pl.getByRole('button', { name: 'Sim', exact: true }).click();
+  await toast(pl, /Seu papel nesta família é Leitura/);
+  await pl.waitForTimeout(1500);
+  assert.equal((await q1("select count(*)::int n from public.entries where family_id = $1 and t = 'buy'", [ft])).n, 2, 'leitura não grava');
+
+  passo('editor recupera a senha pelo e-mail');
+  const pr = await pagina('recuperação');
+  await pr.goto(APP);
+  await pr.getByText('Esqueci minha senha').click();
+  await pr.getByLabel('E-mail').fill('editor1@exemplo.com');
+  await pr.getByRole('button', { name: 'Enviar link' }).click();
+  await toast(pr, /você vai receber um link/);
+  let link = null;
+  for (let i = 0; i < 30 && !link; i++) {
+    const r = await (await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent('to:editor1@exemplo.com')}`)).json();
+    const m = (r.messages || [])[0];
+    if (m) {
+      const full = await (await fetch(`${MAILPIT_URL}/api/v1/message/${m.ID}`)).json();
+      const found = (full.HTML || full.Text || '').match(/https?:\/\/[^"'\s<>]+verify[^"'\s<>]+/);
+      if (found) link = found[0].replace(/&amp;/g, '&');
+    }
+    if (!link) await new Promise((r) => setTimeout(r, 1000));
+  }
+  assert.ok(link, 'e-mail de recuperação chegou');
+  await pr.goto(link);
+  await pr.getByText('Crie uma nova senha').waitFor();
+  await pr.getByLabel('Nova senha', { exact: true }).fill('Outra-Senha-456');
+  await pr.getByLabel('Repita a nova senha', { exact: true }).fill('Outra-Senha-456');
+  await pr.getByRole('button', { name: 'Salvar senha' }).click();
+  await pr.getByRole('button', { name: 'Lançar' }).first().waitFor({ timeout: 20000 });
+  const p2 = await pagina('editor-nova-senha');
+  await entrar(p2, 'editor1@exemplo.com', 'Outra-Senha-456');
+  await p2.getByRole('button', { name: 'Lançar' }).first().waitFor({ timeout: 20000 });
+
+  passo('admin suspende a família; titular perde o acesso; admin reativa');
+  await pa.getByRole('button', { name: 'Admin' }).first().click();
+  await pa.getByRole('button', { name: 'Atualizar agora' }).click();
+  await pa.getByText('Família Teste', { exact: true }).first().click();
+  await pa.getByRole('button', { name: 'Suspender' }).click();
+  await toast(pa, /Família suspensa/);
+  await pt.reload();
+  await pt.getByText('Acesso suspenso').waitFor();
+  await p2.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await p2.getByText('Acesso suspenso').waitFor({ timeout: 15000 });
+  await pa.getByRole('button', { name: 'Reativar' }).click();
+  await toast(pa, /Família reativada/);
+  await pt.reload();
+  await pt.getByRole('button', { name: 'Lançar' }).first().waitFor({ timeout: 20000 });
+
+  passo('registros de acesso aparecem para o admin, sem dados financeiros');
+  const acessos = (await q1('select count(*)::int n from public.access_log')).n;
+  assert.ok(acessos >= 5, 'acessos registrados: ' + acessos);
+
+  assert.deepEqual(erros, [], 'erros no navegador');
+  console.log('\nTudo certo: percurso completo sem falhas.');
+} catch (e) {
+  console.error('\nFALHA:', e.message);
+  if (erros.length) console.error('Erros no navegador:\n' + erros.join('\n'));
+  for (const ctx of browser.contexts()) for (const p of ctx.pages()) {
+    try {
+      await p.screenshot({ path: `e2e-${p.nome || 'pagina'}.png`, fullPage: true });
+      const txt = (await p.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(0, 1500);
+      console.error(`\n--- tela de ${p.nome} (${p.url().split('#')[0]}):\n${txt}`);
+    } catch { /* fechada */ }
+  }
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+  await db.end();
+}

@@ -1,0 +1,332 @@
+// Ponto de entrada do app: login, família e telas aprovadas ligadas ao banco.
+import { Component as PreactComponent, h, render } from 'preact';
+import { makeCore } from '../core/real-core.cjs';
+import { renderTemplate } from './render.js';
+import TEMPLATE from './template.gen.json';
+import { makeClient, familyApi, rpc, whoami, myInvite } from '../data/api.js';
+import { FamilySync, reapply } from '../data/sync.js';
+import { realSeed, hojeLocal } from '../data/real-seed.js';
+import { loadState, familyDoc, prefsOf, FAMILY_KEYS, PREF_KEYS } from '../data/split.js';
+import { montarPlat, carregarPlat, aplicarAcao } from '../data/plat.js';
+import { Entrar, Esqueci, NovaSenha, Codigo, BoasVindas, Aviso, Seguranca, traduz } from './auth.js';
+import { valorFalado, vozDisponivel, ouvir } from './voz.js';
+
+class Tela extends PreactComponent {
+  render() { return renderTemplate(TEMPLATE, this.renderVals()); }
+}
+const core = makeCore(Tela);
+
+const URL_SB = process.env.REAL_SUPABASE_URL, CHAVE_SB = process.env.REAL_SUPABASE_ANON_KEY;
+if (/service_role/.test(atob((CHAVE_SB.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/')) || '')) {
+  throw new Error('Chave administrativa no app: montagem recusada.');
+}
+const sb = URL_SB ? makeClient(URL_SB, CHAVE_SB) : null;
+const prefsKey = (uid) => 'real:prefs:' + uid;
+const lerPrefs = (uid) => { try { return JSON.parse(localStorage.getItem(prefsKey(uid)) || '{}'); } catch { return {}; } };
+const pick = (o, keys) => { const r = {}; for (const k of keys) if (o[k] !== undefined) r[k] = o[k]; return r; };
+// troca a parte da família do estado (inclusive apagando campos que a outra versão não tem)
+const comFamilia = (s, src, led) => {
+  const r = Object.assign({}, s);
+  for (const k of FAMILY_KEYS) { if (src[k] !== undefined) r[k] = src[k]; else delete r[k]; }
+  r.led = led;
+  return r;
+};
+
+// ---------------------------------------------------------------- telas aprovadas + banco
+
+class RealApp extends core.Component {
+  constructor(props) {
+    super(props);
+    this.state = props.inicial;
+    this.sync = props.sync;
+    this._sys = false;
+    this._ro = null;
+  }
+
+  get podeGravar() { return this.props.eu.role === 'titular' || this.props.eu.role === 'editor'; }
+
+  componentDidMount() {
+    if (super.componentDidMount) super.componentDidMount();
+    this.sistema((s) => { s.today = hojeLocal(); });
+    this._dia = setInterval(() => this.virarDia(), 60000);
+    this._poll = setInterval(() => this.conferir(), 60000);
+    this._vis = () => { if (document.visibilityState === 'visible') { this.virarDia(); this.conferir(); } else this.sync.flush(); };
+    document.addEventListener('visibilitychange', this._vis);
+    this._unload = (e) => { if (this.sync.hasPending()) { this.sync.flush(); e.preventDefault(); e.returnValue = ''; } };
+    window.addEventListener('beforeunload', this._unload);
+    rpc(sb, 'log_access').catch(() => {});
+    this.carregarPlat();
+  }
+
+  componentWillUnmount() {
+    clearInterval(this._iv); clearInterval(this._dia); clearInterval(this._poll);
+    document.removeEventListener('visibilitychange', this._vis);
+    window.removeEventListener('beforeunload', this._unload);
+  }
+
+  // mudanças feitas pelo próprio app (data de hoje, eventos automáticos, recarga): não são do usuário
+  sistema(f) { this._sys = true; this.up(f); }
+
+  virarDia() {
+    const h0 = hojeLocal();
+    if (h0 === this.state.today) return;
+    this.sistema((s) => {
+      s.today = h0;
+      s.recDate = core.addDays(h0, 3);
+      Object.assign(s, { rec: true, alertOn: true, pdefOn: true, recMode: 'q' });
+    });
+  }
+
+  componentDidUpdate(pp, ps) {
+    if (this.state === ps) return;
+    const sys = this._sys; this._sys = false;
+    // preferências deste aparelho
+    clearTimeout(this._pt);
+    this._pt = setTimeout(() => { try { localStorage.setItem(prefsKey(this.props.eu.user_id), JSON.stringify(prefsOf(this.state))); } catch { /* sem espaço */ } }, 500);
+    if (this.podeGravar) {
+      if (this.sync.hasPending(this.state)) this.sync.schedule(this.state);
+      return;
+    }
+    // papel Leitura: o app pode atualizar sozinho (data, eventos automáticos), mas o que a pessoa
+    // mudar na configuração ou nos registros volta ao que estava, com um aviso
+    const chave = JSON.stringify([familyDoc(this.state), this.state.led]);
+    if (sys || !this._ro) { this._ro = chave; return; }
+    if (chave !== this._ro) {
+      if (this._reverts > 3) return; // proteção: nunca entrar em repetição
+      this._reverts = (this._reverts || 0) + 1;
+      const [doc, led] = JSON.parse(this._ro);
+      this.setState((s) => comFamilia(s, doc, led));
+      this.toast('Seu papel nesta família é Leitura: você pode consultar, mas não alterar.');
+    } else this._reverts = 0;
+  }
+
+  async conferir() {
+    if (this.state.modal || document.visibilityState !== 'visible') return;
+    try { await this.sync.check(); } catch { /* sem conexão: tenta na próxima */ }
+  }
+
+  // busca de novo tudo do banco, mantendo a tela onde está
+  async recarregar(reaplicar) {
+    const loaded = await this.props.api.load();
+    this.sync.reset(loaded);
+    const fresh = loadState(realSeed(core, hojeLocal()), loaded.doc, loaded.entries, prefsOf(this.state));
+    let led = fresh.led;
+    if (reaplicar) led = reapply(led, reaplicar.upserts, reaplicar.deletes);
+    this._ro = null;
+    this.sistema((s) => { const n = comFamilia(s, fresh, led); for (const k of Object.keys(s)) if (!(k in n)) delete s[k]; Object.assign(s, n); s.today = hojeLocal(); });
+  }
+
+  async carregarPlat(ui) {
+    try {
+      const dados = await carregarPlat(sb, this.props.adminOk);
+      const P = montarPlat(dados, this.props.eu, Object.assign({}, this.state.plat || {}, ui || {}));
+      this.setState({ plat: P });
+    } catch (e) { this.toast(traduz(e)); }
+  }
+
+  pd(fn, ok) {
+    return aplicarAcao(this, fn, ok, {
+      executar: (name, args) => rpc(sb, name, args),
+      recarregar: (ui) => this.carregarPlat(ui),
+      traduz,
+    });
+  }
+
+  ditar(onValor) {
+    if (!vozDisponivel()) return this.toast('Este navegador não oferece ditado. Digite o valor no teclado.');
+    if (this._parar) this._parar();
+    this.setState({ modal: 'voz', vozTxt: 'Ouvindo… fale o valor, por exemplo “quarenta e cinco e noventa”.', vozV: null });
+    this._parar = ouvir({
+      onTexto: (alts, final) => {
+        const v = alts.map(valorFalado).find((x) => x != null);
+        this.setState({ vozTxt: '“' + alts[0] + '”', vozV: v != null ? v : null });
+        if (final && v == null) this.setState({ vozTxt: 'Não entendi um valor em “' + alts[0] + '”. Tente de novo ou digite no teclado.' });
+      },
+      onErro: (err) => this.setState({ vozTxt: err === 'not-allowed' ? 'O microfone não foi liberado. Permita o uso do microfone para este site.' : 'Não foi possível ouvir. Tente de novo ou digite no teclado.' }),
+      onFim: () => { this._parar = null; },
+    });
+    this._vozOk = onValor;
+  }
+
+  renderVals() {
+    const v = super.renderVals();
+    const S = this.state;
+    const eu = this.props.eu;
+    // ditado real
+    const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    v.vozTit = 'Fale o valor';
+    v.vozTxt = S.vozTxt || '';
+    v.vozBtn = S.vozV != null ? 'Usar ' + brl(S.vozV) : 'Aguardando…';
+    v.vozOk = () => { if (S.vozV == null) return; const c = S.vozV; this.setState({ modal: null }); this._vozOk && this._vozOk(c); };
+    const fecharVoz = v.close;
+    v.close = () => { if (this._parar) { this._parar(); this._parar = null; } fecharVoz(); };
+    if (Array.isArray(v.pad)) v.pad = v.pad.map((k) => (k.mic ? Object.assign({}, k, { p: () => this.ditar((c) => this.setState((s) => ({ L: Object.assign({}, s.L, { cents: c }) }))) }) : k));
+    if (Array.isArray(v.rpad)) v.rpad = v.rpad.map((k) => (k.mic ? Object.assign({}, k, { p: () => this.ditar((c) => this.setState({ recCents: c, modal: null })) }) : k));
+    // administração: sem chave da planilha nesta etapa; "Atualizar agora" busca de novo no banco
+    if (v.plat) {
+      Object.assign(v.plat, {
+        key: false, noKey: false, keyTxt: '', keyC: '#8696aa',
+        upd: async () => { await this.carregarPlat(); this.toast('Dados atualizados.'); },
+      });
+    }
+    // "Pular tudo": no protótipo carregava a família de exemplo; aqui conclui a configuração
+    // inicial com os valores genéricos (como diz o texto da primeira tela)
+    v.skip = () => { this.finishOnb(true); this.toast('Configuração genérica aplicada. Você pode ajustar tudo depois em Receitas & Despesas, Padrão e Config.'); };
+    const papel = { titular: 'Titular', editor: 'Editor', leitura: 'Leitura' }[eu.role];
+    v.conta = {
+      txt: `${eu.email} · ${papel} da ${eu.family_name}` + (this.props.adminSemCodigo ? ' · ligue a verificação em duas etapas para usar a Administração' : ''),
+      seg: () => this.props.onSeguranca(),
+      sair: () => this.props.auth.sair(),
+    };
+    return v;
+  }
+}
+
+// ---------------------------------------------------------------- entrada e escolha da tela
+
+const veioDeConvite = /type=invite/.test(location.hash);
+const veioDeRecuperacao = /type=recovery/.test(location.hash);
+
+class Raiz extends PreactComponent {
+  state = { tela: 'carregando', aviso: null, fatores: [], seg: false };
+
+  componentDidMount() {
+    sb.auth.onAuthStateChange((evento) => {
+      if (evento === 'PASSWORD_RECOVERY') this.setState({ tela: 'novaSenha' });
+      if (evento === 'SIGNED_OUT') this.setState({ tela: 'entrar', app: null });
+    });
+    this.iniciar();
+  }
+
+  auth = {
+    entrar: async (email, senha) => {
+      const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+      if (error) throw error;
+      await this.iniciar();
+    },
+    esqueci: async (email) => {
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+      if (error && !/rate/i.test(error.message)) throw error;
+      if (error) throw error;
+    },
+    novaSenha: async (senha) => {
+      const { error } = await sb.auth.updateUser({ password: senha });
+      if (error) throw error;
+    },
+    verificarCodigo: async (code) => {
+      const f = this.state.fatores.find((x) => x.status === 'verified');
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: f.id, code });
+      if (error) throw error;
+      await this.iniciar();
+    },
+    cadastrarAutenticador: async () => {
+      const antigos = (await sb.auth.mfa.listFactors()).data?.totp?.filter((f) => f.status !== 'verified') || [];
+      for (const f of antigos) await sb.auth.mfa.unenroll({ factorId: f.id });
+      const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Google Authenticator' });
+      if (error) throw error;
+      return { id: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+    },
+    confirmarAutenticador: async (factorId, code) => {
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code });
+      if (error) throw error;
+      await this.lerFatores();
+    },
+    removerAutenticador: async (factorId) => {
+      const { error } = await sb.auth.mfa.unenroll({ factorId });
+      if (error) throw error;
+      await sb.auth.refreshSession();
+      await this.lerFatores();
+    },
+    criarFamilia: async (familia, nome) => { await rpc(sb, 'accept_platform_invite', { p_family_name: familia, p_name: nome }); await this.iniciar(); },
+    entrarNaFamilia: async (nome) => { await rpc(sb, 'accept_member_invite', { p_name: nome }); await this.iniciar(); },
+    sair: async () => {
+      const app = this.state.app;
+      if (app && app.sync.hasPending()) await app.sync.flush();
+      await sb.auth.signOut();
+      this.setState({ tela: 'entrar', app: null, seg: false });
+    },
+    email: '',
+  };
+
+  async lerFatores() {
+    const { data } = await sb.auth.mfa.listFactors();
+    const fatores = (data && data.totp) || [];
+    this.setState({ fatores });
+    return fatores;
+  }
+
+  async iniciar() {
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) return this.setState({ tela: 'entrar' });
+      this.auth.email = session.user.email;
+      if (veioDeConvite && !this._senhaFeita) return this.setState({ tela: 'senhaConvite' });
+      if (veioDeRecuperacao && !this._senhaFeita) return this.setState({ tela: 'novaSenha' });
+      const fatores = await this.lerFatores();
+      const { data: nivel } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (nivel && nivel.nextLevel === 'aal2' && nivel.currentLevel !== 'aal2') return this.setState({ tela: 'codigo' });
+      const w = await whoami(sb);
+      if (!w.family_id) {
+        const convite = await myInvite(sb);
+        return this.setState(convite ? { tela: 'boasVindas', convite } : { tela: 'aviso', aviso: { titulo: 'Conta sem família', texto: 'Sua conta não está ligada a nenhuma família do Real. Peça um convite ao titular da sua família ou ao administrador.' } });
+      }
+      if (w.family_status !== 'ativa') {
+        return this.setState({ tela: 'aviso', aviso: { titulo: 'Acesso suspenso', texto: 'O acesso desta família está suspenso. Fale com o administrador do Real. Os dados continuam guardados.' } });
+      }
+      const aal2 = nivel && nivel.currentLevel === 'aal2';
+      const eu = Object.assign({}, w, { user_id: session.user.id });
+      const api = familyApi(sb);
+      const loaded = await api.load();
+      const hoje = hojeLocal();
+      const inicial = loadState(realSeed(core, hoje), loaded.doc, loaded.entries, lerPrefs(eu.user_id));
+      inicial.today = hoje;
+      const app = { eu, api, inicial, adminOk: w.is_admin && aal2, adminSemCodigo: w.is_admin && !aal2, fatores };
+      // recarrega; se a família não estiver mais acessível (suspensa, removida), volta à entrada
+      const recarregarOuReavaliar = async (c) => {
+        try { await this.ref?.recarregar(c); return true; } catch { await this.iniciar(); return false; }
+      };
+      app.sync = new FamilySync(api, {
+        onConflict: async (c) => {
+          if (!(await recarregarOuReavaliar(c))) return;
+          if (c.docChanged) this.ref?.toast('Outro membro salvou alterações antes de você. Os dados foram recarregados: confira e refaça a última alteração da configuração. Seus lançamentos foram mantidos.');
+        },
+        onRemote: () => recarregarOuReavaliar(),
+        onLost: () => this.iniciar(),
+        onOffline: (n) => { if (n === 1) this.ref?.toast('Sem conexão: suas alterações serão enviadas assim que a internet voltar.'); },
+        onOnline: () => this.ref?.toast('Conexão de volta: alterações enviadas.'),
+        onError: (m) => { this.ref?.toast(traduz({ message: m })); recarregarOuReavaliar(); },
+      });
+      app.sync.reset(loaded);
+      this.setState({ tela: 'app', app });
+    } catch (e) {
+      this.setState({ tela: 'aviso', aviso: { titulo: 'Não foi possível abrir o Real', texto: traduz(e) + ' Tente de novo em instantes.' } });
+    }
+  }
+
+  render(_, st) {
+    const sair = () => this.auth.sair();
+    switch (st.tela) {
+      case 'carregando': return h(Aviso, { titulo: 'Abrindo o Real…', texto: 'Carregando os dados da sua família.' });
+      case 'entrar': return h(Entrar, { auth: this.auth, onEsqueci: () => this.setState({ tela: 'esqueci' }) });
+      case 'esqueci': return h(Esqueci, { auth: this.auth, onVoltar: () => this.setState({ tela: 'entrar' }) });
+      case 'novaSenha': return h(NovaSenha, { auth: this.auth, onPronto: () => { this._senhaFeita = true; history.replaceState(null, '', location.pathname); this.iniciar(); } });
+      case 'senhaConvite': return h(NovaSenha, { auth: this.auth, titulo: 'Crie sua senha', texto: 'Esta senha é só sua. Cada pessoa da família entra com o próprio e-mail.',
+        onPronto: () => { this._senhaFeita = true; history.replaceState(null, '', location.pathname); this.iniciar(); } });
+      case 'codigo': return h(Codigo, { auth: this.auth, onSair: sair });
+      case 'boasVindas': return h(BoasVindas, { convite: st.convite, auth: this.auth, onSair: sair });
+      case 'aviso': return h(Aviso, Object.assign({ onSair: sair }, st.aviso));
+      case 'app': {
+        const a = st.app;
+        return h('div', null,
+          h(RealApp, { ref: (r) => { this.ref = r; }, inicial: a.inicial, sync: a.sync, api: a.api, eu: a.eu, auth: this.auth,
+            admin: a.adminOk, adminOk: a.adminOk, adminSemCodigo: a.adminSemCodigo, startOnboarding: a.inicial.scr === 'onb', frameH: '100vh',
+            onSeguranca: async () => { await this.lerFatores(); this.setState({ seg: true }); } }),
+          st.seg ? h(Seguranca, { auth: this.auth, fatores: st.fatores, onFechar: () => this.setState({ seg: false }) }) : null);
+      }
+      default: return null;
+    }
+  }
+}
+
+render(sb ? h(Raiz) : h(Aviso, { titulo: 'Real sem servidor configurado', texto: 'Esta montagem do app não sabe o endereço do banco. Monte de novo com REAL_SUPABASE_URL e REAL_SUPABASE_ANON_KEY.' }),
+  document.getElementById('app'));
