@@ -1,0 +1,10 @@
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1b2430">
+  <h2 style="margin:0 0 12px">Convite para o Real</h2>
+  {{ if eq .Data.real_tipo "membro" }}
+  <p>Você foi convidado(a) para participar da família <strong>{{ .Data.real_familia }}</strong> no Real, o app de finanças da família.</p>
+  {{ else }}
+  <p>Você foi convidado(a) para usar o Real, o app de finanças da família. Ao entrar, você cria a sua senha, dá nome à sua família e depois convida os outros membros.</p>
+  {{ end }}
+  <p><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#3ee0d0;color:#06121a;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Aceitar o convite e criar minha senha</a></p>
+  <p style="font-size:13px;color:#5b6778">O convite vale por 7 dias. Se você não esperava este e-mail, pode ignorá-lo: nenhuma conta é criada sem você aceitar.</p>
+</div>

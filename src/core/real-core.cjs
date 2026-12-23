@@ -233,13 +233,16 @@ const IPCA_IT=[['geral','IPCA geral (sem item específico)','Índice geral',.38,
 const IPCA_BY={};IPCA_IT.forEach(x=>IPCA_BY[x[0]]={id:x[0],n:x[1],g:x[2],mu:x[3],vol:x[4]});
 const IK0=2023*12;
 const hsh=(a,b)=>{const x=Math.sin(a*12.9898+b*78.233)*43758.5453;return x-Math.floor(x)};
-function ipcaRate(it,k){const o=IPCA_BY[it],m=k%12,i=IPCA_IT.findIndex(x=>x[0]===it)+1;let r=o.mu+o.vol*(hsh(i,k)*2-1);
+const IPCA_REAL={dados:null};
+const ipcaKey=k=>Math.floor(k/12)+'-'+String(k%12+1).padStart(2,'0');
+function setIpca(d){IPCA_REAL.dados=d;for(const x in IPL)delete IPL[x]}
+function ipcaRate(it,k){if(IPCA_REAL.dados){const v=(IPCA_REAL.dados[it]||{})[ipcaKey(k)];return v==null?0:v/100}const o=IPCA_BY[it],m=k%12,i=IPCA_IT.findIndex(x=>x[0]===it)+1;let r=o.mu+o.vol*(hsh(i,k)*2-1);
  if(it==='educ')r+=m===1?3.5:-.3;if(it==='farma')r+=m===3?1.6:-.13;if(it==='emplac')r+=m===0?2:-.18;if(it==='energia')r+=Math.sin(k/2.3)*.8;
  return r/100}
 const IPL={};function ipcaLvl(it,k){const key=it+k;if(IPL[key]!=null)return IPL[key];let v=1;for(let j=IK0;j<=k;j++)v*=1+ipcaRate(it,j);return IPL[key]=v}
 // índice do mês k é divulgado por volta do dia 10 do mês seguinte; nada é projetado
-const ipcaOut=(S,k)=>k>=IK0&&dOf(k+1,10)<=S.today;
-const ipcaLast=S=>{let k=kOf(S.today);while(!ipcaOut(S,k))k--;return k};
+const ipcaOut=(S,k)=>IPCA_REAL.dados?k>=IK0&&(IPCA_REAL.dados.geral||{})[ipcaKey(k)]!=null:k>=IK0&&dOf(k+1,10)<=S.today;
+const ipcaLast=S=>{let k=kOf(S.today);while(k>=IK0&&!ipcaOut(S,k))k--;return k};
 // correspondência padrão do exemplo
 const IPCA_MAP0={c1:'alimdom',c2:'cond',c3:'aluguel',c4:'none',c5:'celular',c6:'energia',c7:'comun',c8:'agua',c9:'comun',c10:'emplac',c11:'gasolina',c12:'seguro',c13:'conserto',
  c14:'none',c15:'reparos',c16:'farma',c17:'none',c18:'none',c19:'none',c20:'alimfora',c21:'none',c22:'none',c23:'recre',c24:'recre',c25:'banco'};
@@ -727,7 +730,7 @@ class Component extends DCLogic {
     hasW:!!(P0&&P0.ok),totImp:P0&&P0.ok?pct(P0.P).replace('%',' p.p.'):'',
     mapOpen:S.infMapOpen,togMap:()=>set({infMapOpen:!S.infMapOpen}),mapRows,itOpts,mapHint:selC.length?'Categorias selecionadas':'Todas as categorias',
     demoOn:S.infDemo?'on':'',togDemo:()=>this.up(s=>{s.infDemo=!s.infDemo;if(!s.infDemo)s.infY=+s.today.slice(0,4)}),
-    srcT:'Índices: IPCA até '+MNL[pubLast%12]+' de '+Math.floor(pubLast/12)+' (o de cada mês sai por volta do dia 10 do mês seguinte; nada é projetado). No protótipo, os índices e o histórico de exemplo são simulados; o app real consulta o IBGE (SIDRA, tabela 7060) e guarda os índices já baixados.'}
+    srcT:'Índices: IPCA até '+MNL[pubLast%12]+' de '+Math.floor(pubLast/12)+' (o de cada mês sai por volta do dia 10 do mês seguinte; nada é projetado). '+(IPCA_REAL.dados?'Fonte: IBGE (SIDRA, tabela 7060), consultado uma vez por dia.':'No protótipo, os índices e o histórico de exemplo são simulados; o app real consulta o IBGE (SIDRA, tabela 7060) e guarda os índices já baixados.')}
    // ----- Entenda seus gastos -----
    const segs=(...xs)=>({segs:xs.filter(x=>x!=null&&x!=='').map(x=>typeof x==='string'?{t:x,w:400}:{t:x.b,w:700})}),Bv=v=>({b:brl(Math.round(v))}),Bp=v=>({b:Math.abs(v).toFixed(2).replace('.',',')+'%'});
    const pctS=v=>Math.abs(v).toFixed(2).replace('.',',')+'%',mn=k=>MNL[k%12]+' de '+Math.floor(k/12),Mc=s=>s.charAt(0).toUpperCase()+s.slice(1);
@@ -1056,6 +1059,6 @@ class Component extends DCLogic {
  }
 }
 
-return {Component,cover,der,deficits,cardSt,bankBal,sync,addDays,M0,mOf,wS,wE,occ,alertSt,renda,incOcc,pendAsk,inst,addMonths,kClose,closeDt,dueDt,previsao,proj,sumBy,LEMPTY,shareC,lastD,dOf,allCards,xDest,brl,ml,seed,kOf,cStr,toC,planOcc,nat,estBFut,ddmm,fechAt,catBy,clone,infSeries,infWin,ipcaLast,spendCM,MON,anCmp,anProj,resNeed,spendX,habEst,infPoint,memRole,platDay,sheetRows};
+return {Component,cover,der,deficits,cardSt,bankBal,sync,addDays,M0,mOf,wS,wE,occ,alertSt,renda,incOcc,pendAsk,inst,addMonths,kClose,closeDt,dueDt,previsao,proj,sumBy,LEMPTY,shareC,lastD,dOf,allCards,xDest,brl,ml,seed,kOf,cStr,toC,planOcc,nat,estBFut,ddmm,fechAt,catBy,clone,infSeries,infWin,ipcaLast,spendCM,MON,anCmp,anProj,resNeed,spendX,habEst,infPoint,memRole,platDay,sheetRows,setIpca,ipcaOut};
 }
 module.exports=Object.assign(makeCore(class{constructor(p){this.props=p}}),{makeCore});

@@ -17,7 +17,11 @@ fs.writeFileSync(path.join(root, 'src/ui/template.gen.json'), JSON.stringify(aju
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const ser = (n) => typeof n === 'string' ? n
   : `<${n[0]}${Object.entries(n[1]).map(([k, v]) => ` ${k}="${esc(v)}"`).join('')}>${n[2].map(ser).join('')}${n[0] === 'link' || n[0] === 'meta' ? '' : `</${n[0]}>`}`;
-const head = helmet.map(ser).join('\n');
+// fontes servidas pelo próprio app: sem chamadas ao Google Fonts (privacidade e funcionamento sem esse serviço)
+const semGoogle = helmet.filter((n) => !(typeof n !== 'string' && n[0] === 'link' && /fonts\.(googleapis|gstatic)/.test(n[1].href || '')));
+if (semGoogle.length !== helmet.length - 2) throw new Error('links do Google Fonts no modelo mudaram: revise build-app');
+const head = semGoogle.map(ser).join('\n');
+const FONTES = [['Inter', 'inter', [400, 500, 600]], ['Space Grotesk', 'space-grotesk', [500, 700]]];
 
 const dist = path.join(root, 'dist');
 fs.rmSync(dist, { recursive: true, force: true });
@@ -34,15 +38,26 @@ await build({
   },
 });
 for (const f of ['real-icon.webp', 'real-icon-app.webp']) fs.copyFileSync(path.join(root, 'prototipo', f), path.join(dist, f));
+fs.mkdirSync(path.join(dist, 'fontes'));
+let fontCss = '';
+for (const [familia, pasta, pesos] of FONTES) for (const w of pesos) {
+  const f = `${pasta}-latin-${w}-normal.woff2`;
+  fs.copyFileSync(path.join(root, 'node_modules/@fontsource', pasta, 'files', f), path.join(dist, 'fontes', f));
+  fontCss += `@font-face{font-family:'${familia}';font-style:normal;font-weight:${w};font-display:swap;src:url(fontes/${f}) format('woff2')}`;
+}
+// política de conteúdo: o app só carrega o que é dele e só conversa com o próprio Supabase
+const sbOrigem = process.env.REAL_SUPABASE_URL ? new URL(process.env.REAL_SUPABASE_URL).origin : '';
+const csp = [`default-src 'self'`, `script-src 'self'`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data:`, `font-src 'self'`,
+  `connect-src 'self' ${sbOrigem}`.trim(), `base-uri 'none'`, `form-action 'none'`, `object-src 'none'`].join('; ');
 fs.writeFileSync(path.join(dist, 'index.html'), `<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Real</title>\n<meta name="referrer" content="no-referrer">
+<title>Real</title>\n<meta name="referrer" content="no-referrer">\n<meta http-equiv="Content-Security-Policy" content="${csp}">
 <link rel="icon" href="real-icon-app.webp">
 ${head}
-<style>body{margin:0;background:#000;color:#e8eef6;font:14px/1.45 Inter,system-ui,sans-serif}</style>
+<style>${fontCss}body{margin:0;background:#000;color:#e8eef6;font:14px/1.45 Inter,system-ui,sans-serif}</style>
 </head>
 <body>
 <div id="app"></div>
