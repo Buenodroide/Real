@@ -19,7 +19,7 @@ jobs:
   backup:
     name: Backup criptografado do banco de produção
     runs-on: ubuntu-latest
-    environment: producao
+    environment: backup
     timeout-minutes: 20
     env:
       DB_URL: ${{ secrets.SUPABASE_DB_URL }}
@@ -47,7 +47,7 @@ jobs:
       - name: Gera o backup criptografado
         if: steps.cfg.outputs.ok == 'true'
         run: PG_DUMP="docker run --rm --network host -i postgres:17 pg_dump" bash scripts/backup.sh saida
-      - name: Guarda no repositório de backups (35 dias e o 1º de cada mês)
+      - name: Guarda no repositório de backups (35 dias e o 1º de cada mês por 12 meses)
         if: steps.cfg.outputs.ok == 'true'
         run: |
           git clone -q --depth 1 "https://x-access-token:${BACKUP_TOKEN}@github.com/${BACKUP_REPO}.git" destino

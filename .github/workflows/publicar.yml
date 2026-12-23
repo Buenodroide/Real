@@ -1,0 +1,90 @@
+name: Publicar
+
+# Homologação: a cada mudança aprovada na main (ou manualmente).
+# Produção: só manualmente, e o GitHub pede a aprovação do titular do repositório
+# (ambiente "producao" com revisor obrigatório, em Settings > Environments).
+# Ordem: testes → banco (migrações) → funções do servidor → login e cofre → telas.
+# Enquanto um ambiente não estiver configurado, a publicação avisa e não faz nada.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ambiente:
+        description: Onde publicar
+        type: choice
+        options: [homologacao, producao]
+        default: homologacao
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-${{ github.event.inputs.ambiente || 'homologacao' }}
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Publicar em ${{ github.event.inputs.ambiente || 'homologacao' }}
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.ambiente || 'homologacao' }}
+    timeout-minutes: 30
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      APP_URL: ${{ vars.APP_URL }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_PROJECT: ${{ vars.CLOUDFLARE_PROJECT }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASS: ${{ secrets.SMTP_PASS }}
+      EMAIL_REMETENTE: ${{ vars.EMAIL_REMETENTE }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confere a configuração do ambiente
+        id: cfg
+        run: |
+          faltam=""
+          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF SUPABASE_ANON_KEY APP_URL CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_PROJECT; do
+            [ -n "${!v}" ] || faltam="$faltam $v"
+          done
+          if [ -n "$faltam" ]; then
+            echo "::warning::Ambiente ainda não configurado (faltam:$faltam). Nada foi publicado. Veja docs/operacao.md."
+            echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          case "$SUPABASE_ANON_KEY" in *service_role*) echo "::error::SUPABASE_ANON_KEY não pode ser a chave administrativa."; exit 1;; esac
+          [ -n "$SMTP_USER" ] || echo "::warning::E-mails ainda sem a Brevo: o Supabase envia pelo servidor padrão, com limite baixo (só para testes)."
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.ok == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Testes das regras e do app
+        if: steps.cfg.outputs.ok == 'true'
+        run: npm ci && npm run test:engine
+      - uses: supabase/setup-cli@v1
+        if: steps.cfg.outputs.ok == 'true'
+        with:
+          version: 2.122.1
+      - name: Banco (migrações)
+        if: steps.cfg.outputs.ok == 'true'
+        run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+          supabase db push --password "$SUPABASE_DB_PASSWORD"
+      - name: Funções do servidor
+        if: steps.cfg.outputs.ok == 'true'
+        run: |
+          supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" REAL_APP_URL="$APP_URL"
+          supabase functions deploy --project-ref "$SUPABASE_PROJECT_REF"
+      - name: Login (só convite, senha forte, autenticador, e-mails em português) e cofre dos agendamentos
+        if: steps.cfg.outputs.ok == 'true'
+        run: node scripts/configurar-supabase.mjs
+      - name: Telas (Cloudflare Pages)
+        if: steps.cfg.outputs.ok == 'true'
+        run: |
+          REAL_SUPABASE_URL="https://$SUPABASE_PROJECT_REF.supabase.co" REAL_SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" npm run build
+          npx -y wrangler@3 pages project create "$CLOUDFLARE_PROJECT" --production-branch main 2>/dev/null || true
+          npx -y wrangler@3 pages deploy dist --project-name "$CLOUDFLARE_PROJECT" --branch main --commit-dirty=true
