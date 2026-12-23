@@ -243,7 +243,11 @@ try {
   console.error('\nFALHA:', e.message);
   if (erros.length) console.error('Erros no navegador:\n' + erros.join('\n'));
   for (const ctx of browser.contexts()) for (const p of ctx.pages()) {
-    try { await p.screenshot({ path: `e2e-${p.nome || 'pagina'}.png`, fullPage: true }); } catch { /* fechada */ }
+    try {
+      await p.screenshot({ path: `e2e-${p.nome || 'pagina'}.png`, fullPage: true });
+      const txt = (await p.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(0, 1500);
+      console.error(`\n--- tela de ${p.nome} (${p.url().split('#')[0]}):\n${txt}`);
+    } catch { /* fechada */ }
   }
   process.exitCode = 1;
 } finally {
