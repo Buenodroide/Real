@@ -267,7 +267,8 @@ try {
   await toast(pa, /Convite enviado para desistiu@exemplo.com/);
   await linkDoEmail('desistiu@exemplo.com', 'Convite para o Real');
   assert.equal((await q1("select count(*)::int n from auth.users where email = 'desistiu@exemplo.com'")).n, 1);
-  await pa.getByText('desistiu@exemplo.com').first().click();
+  // abre o convite na lista (não o aviso na tela, que também mostra o e-mail)
+  await pa.locator('button[aria-label="Detalhes da família"]', { hasText: /desistiu/i }).first().click();
   await pa.getByRole('button', { name: 'Cancelar convite' }).click();
   await esperarBanco(async () => (await q1("select count(*)::int n from auth.users where email = 'desistiu@exemplo.com'")).n === 0, 'conta do convite cancelado excluída');
 
