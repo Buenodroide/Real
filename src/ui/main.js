@@ -136,10 +136,12 @@ class RealApp extends core.Component {
 
   async carregarPlat(ui) {
     try {
-      const dados = await carregarPlat(sb, this.props.adminOk);
+      const [dados, chave] = await Promise.all([
+        carregarPlat(sb, this.props.adminOk),
+        this.props.adminOk ? rpc(sb, 'admin_report_key_status').then((r) => (Array.isArray(r) ? r[0] : r) || null) : null,
+      ]);
+      // monta depois de tudo chegar, para não perder o que a pessoa digitou enquanto isso
       const P = montarPlat(dados, this.props.eu, Object.assign({}, this.state.plat || {}, ui || {}));
-      let chave = null;
-      if (this.props.adminOk) { const r = await rpc(sb, 'admin_report_key_status'); chave = (Array.isArray(r) ? r[0] : r) || null; }
       this.setState({ plat: P, chave });
     } catch (e) { this.toast(traduz(e)); }
   }
