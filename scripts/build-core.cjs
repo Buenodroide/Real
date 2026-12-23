@@ -3,6 +3,11 @@
 const fs=require('fs'),path=require('path');
 const root=path.join(__dirname,'..');
 let s=fs.readFileSync(path.join(root,'prototipo/logic.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'prototipo/cls.js'),'utf8');
+// ids dos lançamentos feitos pelos membros: mais aleatoriedade, porque no app real
+// vários aparelhos criam registros da mesma família ao mesmo tempo
+const UIDOLD="uid=p=>p+(++UID)+'_'+Math.random().toString(36).slice(2,6);";
+if(!s.includes(UIDOLD))throw new Error('uid do motor mudou: revise build-core');
+s=s.replace(UIDOLD,"uid=p=>p+(++UID)+'_'+Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,8);");
 // DCLogic é a classe-base das telas: nos testes, uma base mínima; no app, o Component do Preact.
 
 const names=['cover','der','deficits','cardSt','bankBal','sync','addDays','M0','mOf','wS','wE','occ','alertSt','renda','incOcc','pendAsk','inst','addMonths','kClose','closeDt','dueDt','previsao','proj','sumBy','LEMPTY','shareC','lastD','dOf','allCards','xDest','brl','ml','seed','kOf','cStr','toC','planOcc','nat','estBFut','ddmm','fechAt','catBy','clone','infSeries','infWin','ipcaLast','spendCM','MON','anCmp','anProj','resNeed','spendX','habEst','infPoint','memRole','platDay','sheetRows'];

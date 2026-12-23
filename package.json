@@ -6,7 +6,7 @@
   "scripts": {
     "build:core": "node scripts/build-core.cjs",
     "test": "npm run test:engine && npm run test:db",
-    "test:engine": "node scripts/build-core.cjs && node tests/engine/regras.test.cjs",
+    "test:engine": "node scripts/build-core.cjs && node tests/engine/regras.test.cjs && node --test tests/app/estado.test.mjs tests/app/sync.test.mjs",
     "test:db": "node --test tests/db/rls.test.mjs",
     "build": "node scripts/build-core.cjs && node scripts/build-app.mjs"
   },
@@ -19,5 +19,6 @@
   },
   "dependencies": {
     "preact": "^10.29.8"
-  }
+  },
+  "type": "module"
 }

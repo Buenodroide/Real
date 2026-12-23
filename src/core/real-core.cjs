@@ -18,7 +18,7 @@ const kk=c=>(c<=-50?'−':'')+Math.round(Math.abs(c)/100).toLocaleString('pt-BR'
 const ml=L=>MON[((L%12)+12)%12]+'/'+String(Math.floor(L/12)).slice(2);
 const ddmm=dt=>dt?dt.slice(8,10)+'/'+dt.slice(5,7):'';
 const sumBy=(a,f)=>a.reduce((s,x)=>s+f(x),0);
-let UID=100;const uid=p=>p+(++UID)+'_'+Math.random().toString(36).slice(2,6);
+let UID=100;const uid=p=>p+(++UID)+'_'+Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,8);
 
 // ----- mês do Real: começa no dia de virada (1 a 31; em meses mais curtos, no último dia) -----
 // Mudança do dia de virada só vale a partir da próxima virada: cada troca abre um novo regime (S.vh) a partir do 1º dia do mês seguinte.
