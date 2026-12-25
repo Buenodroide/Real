@@ -42,7 +42,7 @@ jobs:
       - name: Ferramentas (age e pg_dump 17)
         if: steps.cfg.outputs.ok == 'true'
         run: |
-          sudo apt-get install -y -q age >/dev/null
+          bash scripts/instalar-age.sh
           docker pull -q postgres:17 >/dev/null
       - name: Gera o backup criptografado
         if: steps.cfg.outputs.ok == 'true'

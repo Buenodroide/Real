@@ -6,7 +6,8 @@ cd "$(dirname "$0")/.."
 : "${DB_URL:?defina DB_URL}"
 PSQL=${PSQL:-psql}
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-age-keygen -o "$T/chave.txt" 2>/dev/null
+# usa a chave pós-quântica (a que o age-keygen novo gera no Windows) quando o age instalado aceita
+if age-keygen -pq -o "$T/chave.txt" 2>/dev/null; then echo "chave de teste: pós-quântica"; else age-keygen -o "$T/chave.txt" 2>/dev/null; fi
 PUB=$(age-keygen -y "$T/chave.txt")
 
 TABELAS=$($PSQL "$DB_URL" -At -c "select string_agg(format('%I.%I', schemaname, tablename), ' ' order by schemaname, tablename)
