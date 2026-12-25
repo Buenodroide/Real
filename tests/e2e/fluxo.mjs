@@ -125,6 +125,11 @@ try {
   passo('admin liga o Google Authenticator');
   await pa.getByRole('button', { name: 'Config.' }).first().click();
   await pa.getByText('Segurança e verificação em duas etapas').click();
+  // primeira tentativa abandonada no meio (QR lido mas sem confirmar): a segunda precisa funcionar
+  await pa.getByRole('button', { name: 'Ligar', exact: true }).click();
+  await pa.getByText('Ou digite a chave:').waitFor();
+  await pa.getByRole('button', { name: 'Fechar' }).click();
+  await pa.getByText('Segurança e verificação em duas etapas').click();
   await pa.getByRole('button', { name: 'Ligar', exact: true }).click();
   const chaveTxt = await pa.getByText('Ou digite a chave:').textContent();
   const segredo = chaveTxt.replace('Ou digite a chave:', '').trim();
