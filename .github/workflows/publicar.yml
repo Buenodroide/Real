@@ -40,7 +40,7 @@ jobs:
       CLOUDFLARE_PROJECT: ${{ vars.CLOUDFLARE_PROJECT }}
       SMTP_USER: ${{ secrets.SMTP_USER }}
       SMTP_PASS: ${{ secrets.SMTP_PASS }}
-      EMAIL_REMETENTE: ${{ vars.EMAIL_REMETENTE }}
+      EMAIL_REMETENTE: ${{ vars.EMAIL_REMETENTE || secrets.EMAIL_REMETENTE }}
     steps:
       - uses: actions/checkout@v4
       - name: Confere a configuração do ambiente

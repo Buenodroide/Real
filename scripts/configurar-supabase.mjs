@@ -37,8 +37,8 @@ export function configuracaoLogin(env) {
       mailer_subjects_recovery: 'Nova senha do Real',
       mailer_templates_recovery_content: tpl('recuperacao.html'),
       smtp_host: 'smtp-relay.brevo.com', smtp_port: '587',
-      smtp_user: env.SMTP_USER, smtp_pass: env.SMTP_PASS,
-      smtp_admin_email: env.EMAIL_REMETENTE, smtp_sender_name: 'Real',
+      smtp_user: env.SMTP_USER.trim(), smtp_pass: env.SMTP_PASS.trim(),
+      smtp_admin_email: env.EMAIL_REMETENTE.trim(), smtp_sender_name: 'Real',
       rate_limit_email_sent: 60,
     });
   }
