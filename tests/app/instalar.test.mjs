@@ -1,7 +1,7 @@
 // Instalação no aparelho e "Manter conectado".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aparelho } from '../../src/ui/instalar.js';
+import { aparelho, mostrarBotao } from '../../src/ui/instalar.js';
 import { armazenamentoSessao, manterConectado, escolhaManter, escolherManter } from '../../src/data/api.js';
 
 const memoria = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
@@ -11,9 +11,9 @@ test('reconhece iPhone, iPad (que se diz Mac), Android e computador', () => {
   assert.deepEqual([iphone.ios, iphone.movel, iphone.safari], [true, true, true]);
   const chromeIphone = aparelho({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 CriOS/131.0 Mobile/15E148 Safari/604.1' });
   assert.equal(chromeIphone.safari, false);
-  const ipad = aparelho({ ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15', toques: 5 });
+  const ipad = aparelho({ ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15', plataforma: 'MacIntel', toques: 5 });
   assert.deepEqual([ipad.ios, ipad.movel], [true, true]);
-  const mac = aparelho({ ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15', toques: 0 });
+  const mac = aparelho({ ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15', plataforma: 'MacIntel', toques: 0 });
   assert.equal(mac.movel, false);
   const android = aparelho({ ua: 'Mozilla/5.0 (Linux; Android 15; SM-S921B) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36' });
   assert.deepEqual([android.android, android.movel, android.ios], [true, true, false]);
@@ -57,4 +57,11 @@ test('conta aberta antes da opção existir continua conectada; a tela Entrar co
   const local = memoria();
   assert.equal(manterConectado(local), true);
   assert.equal(escolhaManter(local), false);
+});
+
+test('botão de instalar: celular e tablet sempre; computador só com o aviso do navegador; nunca depois de instalado', () => {
+  assert.equal(mostrarBotao({ instalado: false, temPedido: false, movel: true }), true);
+  assert.equal(mostrarBotao({ instalado: false, temPedido: false, movel: false }), false);
+  assert.equal(mostrarBotao({ instalado: false, temPedido: true, movel: false }), true);
+  assert.equal(mostrarBotao({ instalado: true, temPedido: true, movel: true }), false);
 });
