@@ -282,7 +282,9 @@ class Raiz extends PreactComponent {
       await this.iniciar();
     },
     cadastrarAutenticador: async () => {
-      const antigos = (await sb.auth.mfa.listFactors()).data?.totp?.filter((f) => f.status !== 'verified') || [];
+      // a lista 'totp' só traz os já confirmados: os cadastros pela metade ficam em 'all'
+      const todos = (await sb.auth.mfa.listFactors()).data?.all || [];
+      const antigos = todos.filter((f) => f.factor_type === 'totp' && f.status !== 'verified');
       for (const f of antigos) await sb.auth.mfa.unenroll({ factorId: f.id });
       const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Google Authenticator' });
       if (error) throw error;
