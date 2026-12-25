@@ -39,9 +39,9 @@ await build({
 });
 for (const f of ['real-icon.webp', 'real-icon-app.webp']) fs.copyFileSync(path.join(root, 'prototipo', f), path.join(dist, f));
 // instalação no aparelho: ícones, manifesto e service worker (só telas e código; nunca dados)
-for (const f of ['icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'apple-touch-icon.png', 'sw.js']) fs.copyFileSync(path.join(root, 'src/pwa', f), path.join(dist, f));
+for (const f of ['icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'apple-touch-icon.png', 'sw.js', 'instalar-cedo.js']) fs.copyFileSync(path.join(root, 'src/pwa', f), path.join(dist, f));
 fs.writeFileSync(path.join(dist, 'manifest.webmanifest'), JSON.stringify({
-  name: 'Real', short_name: 'Real', description: 'Finanças da família',
+  id: './', name: 'Real', short_name: 'Real', description: 'Finanças da família',
   lang: 'pt-BR', start_url: './', scope: './', display: 'standalone', orientation: 'any',
   background_color: '#000000', theme_color: '#000000',
   icons: [
@@ -71,6 +71,8 @@ fs.writeFileSync(path.join(dist, '_headers'), `/*
   Cache-Control: no-cache
 /sw.js
   Cache-Control: no-cache
+/instalar-cedo.js
+  Cache-Control: no-cache
 /manifest.webmanifest
   Content-Type: application/manifest+json
   Cache-Control: no-cache
@@ -95,6 +97,7 @@ fs.writeFileSync(path.join(dist, 'index.html'), `<!doctype html>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Real">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="instalar-cedo.js"></script>
 ${head}
 <style>${fontCss}body{margin:0;background:#000;color:#e8eef6;font:14px/1.45 Inter,system-ui,sans-serif}</style>
 </head>

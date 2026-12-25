@@ -3,6 +3,7 @@
 // Usam as mesmas classes visuais das telas aprovadas (card, inp, go, b2, mut).
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
+import { BotaoInstalar } from './instalar.js';
 
 export const senhaFraca = (s) => {
   if (!s || s.length < 10) return 'A senha precisa ter pelo menos 10 caracteres.';
@@ -72,7 +73,8 @@ export function Entrar({ auth, onEsqueci, manterInicial = false }) {
     h(Msg, a),
     h('button', { class: 'go', disabled: a.busy || !email || !senha }, a.busy ? 'Entrando…' : 'Entrar'),
     h(Link, { onClick: onEsqueci }, 'Esqueci minha senha')),
-  h('p', { class: 'mut', style: 'margin-top:14px' }, 'O Real é usado só por convite. Cada pessoa da família entra com o próprio e-mail e senha.'));
+  h('p', { class: 'mut', style: 'margin-top:14px' }, 'O Real é usado só por convite. Cada pessoa da família entra com o próprio e-mail e senha.'),
+  h(BotaoInstalar));
 }
 
 export function Esqueci({ auth, onVoltar }) {

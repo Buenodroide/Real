@@ -1,10 +1,11 @@
 // Service worker do Real: permite instalar o app no aparelho.
+// Ao mudar o que fica guardado, troque a versão do cache (real-telas-v2, v3...).
 // Rede primeiro (sempre a versão mais nova); a cópia guardada só abre o app quando não há internet.
 // Nunca guarda nada do Supabase (dados da família): só as telas, o código, as fontes e os ícones.
-const CACHE = 'real-telas-v1';
+const CACHE = 'real-telas-v2';
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'app.js', 'manifest.webmanifest'])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'app.js', 'instalar-cedo.js', 'manifest.webmanifest'])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

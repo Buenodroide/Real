@@ -359,28 +359,39 @@ try {
     await ctx.close();
   }
 
-  passo('celular: faixa para instalar o Real, manifesto com os ícones e o passo a passo no iPhone');
+  passo('celular: botão "Instalar o app" na entrada, passo a passo no iPhone, manifesto com os ícones');
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'pt-BR',
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
     const pc = await ctx.newPage(); pc.nome = 'celular';
     pc.on('pageerror', (e) => erros.push(`[celular] ${e.message}`));
     await pc.goto(APP);
-    const faixa = pc.getByRole('region', { name: 'Instalar o Real' });
-    await faixa.waitFor();
-    await faixa.getByRole('button', { name: 'Instalar' }).click();
+    assert.equal(await pc.evaluate(() => typeof window.__realInstalar), 'object', 'aviso de instalação ouvido desde o início');
+    await pc.getByRole('button', { name: 'Instalar o app' }).click();
     await pc.getByRole('dialog', { name: 'Instalar o Real' }).getByText('Adicionar à Tela de Início').waitFor();
     await pc.getByRole('button', { name: 'Entendi' }).click();
-    await faixa.getByRole('button', { name: 'Agora não' }).click();
-    await pc.reload();
-    await pc.getByRole('button', { name: 'Entrar', exact: true }).waitFor();
-    assert.equal(await pc.getByRole('region', { name: 'Instalar o Real' }).count(), 0, '"Agora não" esconde a faixa');
     const man = await (await pc.request.get(new URL('manifest.webmanifest', APP).href)).json();
     assert.equal(man.display, 'standalone');
+    assert.equal(man.id, './');
     for (const ic of man.icons) assert.equal((await pc.request.get(new URL(ic.src, APP).href)).status(), 200, 'ícone ' + ic.src);
     await ctx.close();
-    // no computador a faixa não aparece
-    assert.equal(await pa.getByRole('region', { name: 'Instalar o Real' }).count(), 0);
+    // no computador, sem o aviso do navegador, o botão não aparece
+    const pd = await pagina('computador');
+    await pd.goto(APP);
+    await pd.getByRole('button', { name: 'Entrar', exact: true }).waitFor();
+    assert.equal(await pd.getByRole('button', { name: 'Instalar o app' }).count(), 0);
+    // com o aviso do navegador (Android/Chrome), o toque abre a instalação direto, sem passo a passo
+    await pd.evaluate(() => {
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      e.prompt = async () => { window.__pediuInstalar = true; };
+      e.userChoice = Promise.resolve({ outcome: 'accepted' });
+      window.dispatchEvent(e);
+    });
+    await pd.getByRole('button', { name: 'Instalar o app' }).click();
+    await pd.waitForFunction(() => window.__pediuInstalar === true);
+    assert.equal(await pd.getByRole('dialog', { name: 'Instalar o Real' }).count(), 0, 'sem passo a passo');
+    await pd.getByRole('button', { name: 'Instalar o app' }).waitFor({ state: 'detached' });
+    await pd.context().close();
   }
 
   passo('registros de acesso aparecem para o admin, sem dados financeiros');

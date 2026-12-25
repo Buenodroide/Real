@@ -4,7 +4,7 @@ import { makeCore } from '../core/real-core.cjs';
 import { renderTemplate } from './render.js';
 import TEMPLATE from './template.gen.json';
 import { makeClient, familyApi, rpc, whoami, myInvite, funcao, carregarIpca, escolherManter, escolhaManter } from '../data/api.js';
-import { prepararInstalacao, FaixaInstalar, InstrucoesInstalar, instalar } from './instalar.js';
+import { prepararInstalacao, InstrucoesInstalar, instalar, podeInstalar } from './instalar.js';
 import { FamilySync, reapply } from '../data/sync.js';
 import { realSeed, hojeLocal } from '../data/real-seed.js';
 import { loadState, familyDoc, prefsOf, FAMILY_KEYS, PREF_KEYS } from '../data/split.js';
@@ -64,6 +64,8 @@ class RealApp extends core.Component {
     document.addEventListener('visibilitychange', this._vis);
     this._unload = (e) => { if (this.sync.hasPending()) { this.sync.flush(); e.preventDefault(); e.returnValue = ''; } };
     window.addEventListener('beforeunload', this._unload);
+    this._inst = () => this.forceUpdate();
+    window.addEventListener('real-instalar', this._inst);
     rpc(sb, 'log_access').catch(() => {});
     this.carregarPlat();
     this.carregarIpca();
@@ -82,6 +84,7 @@ class RealApp extends core.Component {
     clearInterval(this._iv); clearInterval(this._dia); clearInterval(this._poll);
     document.removeEventListener('visibilitychange', this._vis);
     window.removeEventListener('beforeunload', this._unload);
+    window.removeEventListener('real-instalar', this._inst);
   }
 
   // mudanças feitas pelo próprio app (data de hoje, eventos automáticos, recarga): não são do usuário
@@ -238,6 +241,7 @@ class RealApp extends core.Component {
       txt: `${eu.email} · ${papel} da ${eu.family_name}` + (this.props.adminSemCodigo ? ' · ligue a verificação em duas etapas para usar a Administração' : ''),
       seg: () => this.props.onSeguranca(),
       inst: () => this.props.onInstalar(),
+      podeInst: podeInstalar(),
       json: () => this.exportar('json'),
       csv: () => this.exportar('csv'),
       sair: () => this.props.auth.sair(),
@@ -371,7 +375,7 @@ class Raiz extends PreactComponent {
   }
 
   render(_, st) {
-    return h(Fragment, null, this.tela(st), h(FaixaInstalar),
+    return h(Fragment, null, this.tela(st),
       st.passosInstalar ? h(InstrucoesInstalar, { onFechar: () => this.setState({ passosInstalar: false }) }) : null);
   }
 
