@@ -174,6 +174,8 @@ A chave privada não pode passar pela nuvem nem por mim. Ela é a única forma d
 2. `cd ~/Documents` e depois `age-keygen -o real-backup-chave.txt`
 
 O comando mostra uma linha `Public key: age1...`. **Essa é a chave pública** (não é secreta).
+Nas versões novas do age ela começa com `age1pq1` e é bem longa (criptografia pós-quântica): é normal,
+copie a linha inteira.
 
 O arquivo `real-backup-chave.txt` tem a **chave privada** (linha `AGE-SECRET-KEY-...`):
 - copie o conteúdo para o seu gerenciador de senhas;
