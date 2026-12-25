@@ -50,7 +50,14 @@ jobs:
       - name: Guarda no repositório de backups (35 dias e o 1º de cada mês por 12 meses)
         if: steps.cfg.outputs.ok == 'true'
         run: |
-          git clone -q --depth 1 "https://x-access-token:${BACKUP_TOKEN}@github.com/${BACKUP_REPO}.git" destino
+          # tira espaços e quebras de linha que vêm junto ao colar o token, e não põe o token no endereço
+          TOKEN=$(printf '%s' "$BACKUP_TOKEN" | tr -d '[:space:]')
+          REPO=$(printf '%s' "$BACKUP_REPO" | tr -d '[:space:]')
+          case "$TOKEN" in github_pat_*|ghp_*) ;; *) echo "::error::BACKUP_TOKEN não parece um token do GitHub (começa com github_pat_). Gere de novo o token backup-real e cadastre só ele."; exit 1;; esac
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          git config --global "http.https://github.com/.extraheader" "Authorization: Basic $AUTH"
+          git clone -q --depth 1 "https://github.com/${REPO}.git" destino || { echo "::error::Não consegui abrir ${REPO}. Confira o nome do repositório e se o token backup-real tem acesso a ele (Contents: Read and write)."; exit 1; }
           mkdir -p destino/backups
           cp saida/* destino/backups/
           bash scripts/backup-retencao.sh destino/backups
