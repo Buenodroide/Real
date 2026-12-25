@@ -49,15 +49,26 @@ export function traduz(e) {
   return m;
 }
 
-export function Entrar({ auth, onEsqueci }) {
+// opção de marcar em bolinha, como as do app
+const Bolinha = ({ marcado, onTroca, children }) => h('button', { type: 'button', role: 'checkbox', 'aria-checked': marcado ? 'true' : 'false', onClick: () => onTroca(!marcado),
+  style: 'display:flex;gap:10px;align-items:center;text-align:left;margin-top:14px;padding:4px 0;font-size:14px' },
+  h('span', { style: `flex:none;width:16px;height:16px;border-radius:50%;border:2px solid #3ee0d0;background:${marcado ? '#3ee0d0' : 'transparent'};transition:background .2s` }),
+  h('span', null, children));
+
+export function Entrar({ auth, onEsqueci, manterInicial = false }) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
+  const [manter, setManter] = useState(manterInicial);
   const a = useAcao();
-  const go = (e) => { e.preventDefault(); a.run(() => auth.entrar(email.trim(), senha)); };
+  const go = (e) => { e.preventDefault(); a.run(() => auth.entrar(email.trim(), senha, manter)); };
   return h(Shell, null, h('form', { class: 'card', onSubmit: go },
     h('b', { style: 'font-size:17px' }, 'Entrar'),
     h(Field, { label: 'E-mail', type: 'email', value: email, onInput: setEmail, auto: 'username', inputMode: 'email' }),
     h(Field, { label: 'Senha', type: 'password', value: senha, onInput: setSenha, auto: 'current-password' }),
+    h(Bolinha, { marcado: manter, onTroca: setManter }, 'Manter conectado neste aparelho'),
+    h('p', { class: 'mut', style: 'margin:2px 0 0 26px;font-size:12px' }, manter
+      ? 'O Real abre direto, sem pedir a senha, até você tocar em Sair. Não use em aparelho compartilhado.'
+      : 'Ao fechar o navegador ou o app, o Real pede a senha de novo.'),
     h(Msg, a),
     h('button', { class: 'go', disabled: a.busy || !email || !senha }, a.busy ? 'Entrando…' : 'Entrar'),
     h(Link, { onClick: onEsqueci }, 'Esqueci minha senha')),

@@ -38,6 +38,18 @@ await build({
   },
 });
 for (const f of ['real-icon.webp', 'real-icon-app.webp']) fs.copyFileSync(path.join(root, 'prototipo', f), path.join(dist, f));
+// instalação no aparelho: ícones, manifesto e service worker (só telas e código; nunca dados)
+for (const f of ['icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'apple-touch-icon.png', 'sw.js']) fs.copyFileSync(path.join(root, 'src/pwa', f), path.join(dist, f));
+fs.writeFileSync(path.join(dist, 'manifest.webmanifest'), JSON.stringify({
+  name: 'Real', short_name: 'Real', description: 'Finanças da família',
+  lang: 'pt-BR', start_url: './', scope: './', display: 'standalone', orientation: 'any',
+  background_color: '#000000', theme_color: '#000000',
+  icons: [
+    { src: 'icone-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+    { src: 'icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+    { src: 'icone-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
+}, null, 2));
 fs.mkdirSync(path.join(dist, 'fontes'));
 let fontCss = '';
 for (const [familia, pasta, pesos] of FONTES) for (const w of pesos) {
@@ -57,6 +69,13 @@ fs.writeFileSync(path.join(dist, '_headers'), `/*
   Cache-Control: no-cache
 /
   Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: no-cache
+/app.js
+  Cache-Control: no-cache
 `);
 // política de conteúdo: o app só carrega o que é dele e só conversa com o próprio Supabase
 const sbOrigem = process.env.REAL_SUPABASE_URL ? new URL(process.env.REAL_SUPABASE_URL).origin : '';
@@ -69,6 +88,13 @@ fs.writeFileSync(path.join(dist, 'index.html'), `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Real</title>\n<meta name="referrer" content="no-referrer">\n<meta http-equiv="Content-Security-Policy" content="${csp}">
 <link rel="icon" href="real-icon-app.webp">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Real">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 ${head}
 <style>${fontCss}body{margin:0;background:#000;color:#e8eef6;font:14px/1.45 Inter,system-ui,sans-serif}</style>
 </head>

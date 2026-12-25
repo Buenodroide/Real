@@ -3,7 +3,8 @@ import { Component as PreactComponent, Fragment, h, render } from 'preact';
 import { makeCore } from '../core/real-core.cjs';
 import { renderTemplate } from './render.js';
 import TEMPLATE from './template.gen.json';
-import { makeClient, familyApi, rpc, whoami, myInvite, funcao, carregarIpca } from '../data/api.js';
+import { makeClient, familyApi, rpc, whoami, myInvite, funcao, carregarIpca, escolherManter, escolhaManter } from '../data/api.js';
+import { prepararInstalacao, FaixaInstalar, InstrucoesInstalar, instalar } from './instalar.js';
 import { FamilySync, reapply } from '../data/sync.js';
 import { realSeed, hojeLocal } from '../data/real-seed.js';
 import { loadState, familyDoc, prefsOf, FAMILY_KEYS, PREF_KEYS } from '../data/split.js';
@@ -236,6 +237,7 @@ class RealApp extends core.Component {
     v.conta = {
       txt: `${eu.email} · ${papel} da ${eu.family_name}` + (this.props.adminSemCodigo ? ' · ligue a verificação em duas etapas para usar a Administração' : ''),
       seg: () => this.props.onSeguranca(),
+      inst: () => this.props.onInstalar(),
       json: () => this.exportar('json'),
       csv: () => this.exportar('csv'),
       sair: () => this.props.auth.sair(),
@@ -261,7 +263,8 @@ class Raiz extends PreactComponent {
   }
 
   auth = {
-    entrar: async (email, senha) => {
+    entrar: async (email, senha, manter) => {
+      escolherManter(!!manter);
       const { error } = await sb.auth.signInWithPassword({ email, password: senha });
       if (error) throw error;
       await this.iniciar();
@@ -368,10 +371,15 @@ class Raiz extends PreactComponent {
   }
 
   render(_, st) {
+    return h(Fragment, null, this.tela(st), h(FaixaInstalar),
+      st.passosInstalar ? h(InstrucoesInstalar, { onFechar: () => this.setState({ passosInstalar: false }) }) : null);
+  }
+
+  tela(st) {
     const sair = () => this.auth.sair();
     switch (st.tela) {
       case 'carregando': return h(Aviso, { titulo: 'Abrindo o Real…', texto: 'Carregando os dados da sua família.' });
-      case 'entrar': return h(Entrar, { auth: this.auth, onEsqueci: () => this.setState({ tela: 'esqueci' }) });
+      case 'entrar': return h(Entrar, { auth: this.auth, manterInicial: escolhaManter(), onEsqueci: () => this.setState({ tela: 'esqueci' }) });
       case 'esqueci': return h(Esqueci, { auth: this.auth, onVoltar: () => this.setState({ tela: 'entrar' }) });
       case 'novaSenha': return h(NovaSenha, { auth: this.auth, onPronto: () => { this._senhaFeita = true; history.replaceState(null, '', location.pathname); this.iniciar(); } });
       case 'senhaConvite': return h(NovaSenha, { auth: this.auth, titulo: 'Crie sua senha', texto: 'Esta senha é só sua. Cada pessoa da família entra com o próprio e-mail.',
@@ -384,7 +392,8 @@ class Raiz extends PreactComponent {
         return h('div', null,
           h(RealApp, { ref: (r) => { this.ref = r; }, inicial: a.inicial, sync: a.sync, api: a.api, eu: a.eu, auth: this.auth,
             admin: a.adminOk, adminOk: a.adminOk, adminSemCodigo: a.adminSemCodigo, startOnboarding: a.inicial.scr === 'onb', frameH: '100vh',
-            onSeguranca: async () => { await this.lerFatores(); this.setState({ seg: true }); } }),
+            onSeguranca: async () => { await this.lerFatores(); this.setState({ seg: true }); },
+            onInstalar: async () => { if ((await instalar()) === 'instrucoes') this.setState({ passosInstalar: true }); } }),
           st.seg ? h(Seguranca, { auth: this.auth, fatores: st.fatores, onFechar: () => this.setState({ seg: false }) }) : null);
       }
       default: return null;
@@ -392,5 +401,6 @@ class Raiz extends PreactComponent {
   }
 }
 
+prepararInstalacao();
 render(sb ? h(Raiz) : h(Aviso, { titulo: 'Real sem servidor configurado', texto: 'Esta montagem do app não sabe o endereço do banco. Monte de novo com REAL_SUPABASE_URL e REAL_SUPABASE_ANON_KEY.' }),
   document.getElementById('app'));

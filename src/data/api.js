@@ -2,9 +2,35 @@
 // ou mudar é decidido no banco (RLS e funções), nunca aqui.
 import { createClient } from '@supabase/supabase-js';
 
+// "Manter conectado": com a opção ligada, a sessão fica guardada no aparelho (localStorage) e o
+// Real abre direto; desligada, fica só nesta aba (sessionStorage) e some ao fechar o navegador ou o app.
+const CHAVE_MANTER = 'real:manter-conectado';
+// sem escolha registrada (contas que já estavam abertas antes da opção existir), continua guardando
+export function manterConectado(local = globalThis.localStorage) {
+  try { return local.getItem(CHAVE_MANTER) !== '0'; } catch { return false; }
+}
+// a última escolha feita na tela Entrar (desmarcada se nunca escolheu)
+export function escolhaManter(local = globalThis.localStorage) {
+  try { return local.getItem(CHAVE_MANTER) === '1'; } catch { return false; }
+}
+export function escolherManter(sim, local = globalThis.localStorage) {
+  try { local.setItem(CHAVE_MANTER, sim ? '1' : '0'); } catch { /* navegador sem armazenamento */ }
+}
+export function armazenamentoSessao(local = globalThis.localStorage, aba = globalThis.sessionStorage) {
+  return {
+    getItem: (k) => { try { return local.getItem(k) ?? aba.getItem(k); } catch { return null; } },
+    setItem: (k, v) => {
+      try {
+        if (manterConectado(local)) { local.setItem(k, v); aba.removeItem(k); } else { aba.setItem(k, v); local.removeItem(k); }
+      } catch { /* sem armazenamento: a sessão vale só enquanto a página estiver aberta */ }
+    },
+    removeItem: (k) => { try { local.removeItem(k); aba.removeItem(k); } catch { /* idem */ } },
+  };
+}
+
 export function makeClient(url, anonKey) {
   return createClient(url, anonKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit', storage: armazenamentoSessao() },
   });
 }
 

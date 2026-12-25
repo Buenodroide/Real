@@ -6,7 +6,7 @@
   "scripts": {
     "build:core": "node scripts/build-core.cjs",
     "test": "npm run test:engine && npm run test:db",
-    "test:engine": "node scripts/build-core.cjs && node tests/engine/regras.test.cjs && node --test tests/app/estado.test.mjs tests/app/sync.test.mjs tests/app/voz.test.mjs tests/app/plat.test.mjs tests/servidor/sidra.test.mjs",
+    "test:engine": "node scripts/build-core.cjs && node tests/engine/regras.test.cjs && node --test tests/app/estado.test.mjs tests/app/sync.test.mjs tests/app/voz.test.mjs tests/app/plat.test.mjs tests/app/instalar.test.mjs tests/servidor/sidra.test.mjs",
     "test:db": "node --test tests/db/rls.test.mjs",
     "build": "node scripts/build-core.cjs && node scripts/build-app.mjs"
   },
