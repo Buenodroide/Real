@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tpl = (f) => fs.readFileSync(path.join(raiz, 'supabase/templates', f), 'utf8');
 
+export const temSmtp = (env) => !!(env.SMTP_USER && env.SMTP_PASS && env.EMAIL_REMETENTE);
+
 export function configuracaoLogin(env) {
   const app = env.APP_URL.replace(/\/?$/, '/');
   const c = {
@@ -24,14 +26,16 @@ export function configuracaoLogin(env) {
     password_required_characters: 'abcdefghijklmnopqrstuvwxyz:ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789',
     mfa_totp_enroll_enabled: true,
     mfa_totp_verify_enabled: true,
-    mailer_subjects_invite: 'Convite para o Real',
-    mailer_templates_invite_content: tpl('convite.html'),
-    mailer_subjects_recovery: 'Nova senha do Real',
-    mailer_templates_recovery_content: tpl('recuperacao.html'),
     mailer_otp_exp: 3600,
   };
-  if (env.SMTP_USER && env.SMTP_PASS && env.EMAIL_REMETENTE) {
+  // o plano gratuito só aceita textos próprios nos e-mails com servidor de e-mail próprio (Brevo):
+  // sem ela, os e-mails saem com o texto padrão do Supabase (em inglês)
+  if (temSmtp(env)) {
     Object.assign(c, {
+      mailer_subjects_invite: 'Convite para o Real',
+      mailer_templates_invite_content: tpl('convite.html'),
+      mailer_subjects_recovery: 'Nova senha do Real',
+      mailer_templates_recovery_content: tpl('recuperacao.html'),
       smtp_host: 'smtp-relay.brevo.com', smtp_port: '587',
       smtp_user: env.SMTP_USER, smtp_pass: env.SMTP_PASS,
       smtp_admin_email: env.EMAIL_REMETENTE, smtp_sender_name: 'Real',
@@ -81,8 +85,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!env.SUPABASE_ACCESS_TOKEN) throw new Error('defina SUPABASE_ACCESS_TOKEN');
   await api(env, 'PATCH', '/config/auth', login);
   console.log('login configurado' + (login.smtp_host ? ' (e-mails pela Brevo)' : ' (e-mails pelo servidor padrão do Supabase: só para testes, com limite baixo)'));
-  try { await api(env, 'PATCH', '/config/auth', configuracaoAviso()); console.log('aviso de senha alterada ligado'); }
-  catch (e) { console.log('::warning::aviso de senha alterada não configurado: ' + e.message); }
+  if (temSmtp(env)) {
+    try { await api(env, 'PATCH', '/config/auth', configuracaoAviso()); console.log('aviso de senha alterada ligado'); }
+    catch (e) { console.log('::warning::aviso de senha alterada não configurado: ' + e.message); }
+  } else {
+    console.log('::warning::Sem a Brevo, os e-mails de convite e de nova senha saem com o texto padrão do Supabase (em inglês). Os textos em português entram quando a Brevo for configurada.');
+  }
   await api(env, 'POST', '/database/query', { query: sqlCofre(env) });
   console.log('cofre dos agendamentos atualizado');
 }

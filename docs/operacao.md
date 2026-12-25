@@ -62,6 +62,8 @@ Para publicar em produção: Actions › Publicar › Run workflow › `producao
 
 Sem a Brevo, o Supabase só envia e-mails de teste: poucos por hora e **apenas para os e-mails da
 equipe do projeto no Supabase**. Os convites para outras famílias só funcionam com a Brevo.
+Além disso, no plano gratuito os textos em português dos e-mails só entram com a Brevo; sem ela,
+os e-mails saem com o texto padrão do Supabase, em inglês.
 
 1. Crie a conta e confirme o remetente (de preferência um domínio próprio, com SPF e DKIM).
 2. SMTP & API › SMTP: gere uma chave SMTP.
