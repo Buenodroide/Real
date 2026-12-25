@@ -53,6 +53,7 @@ export function ajustar(body) {
       ['p', { class: 'mut', style: 'margin: 2px 0 8px' }, ['{{conta.txt}}']],
       ['div', { style: 'display: flex; gap: 8px; flex-wrap: wrap' }, [
         ['button', { class: 'b2', onClick: '{{conta.seg}}' }, ['Segurança e verificação em duas etapas']],
+        ['button', { class: 'b2', onClick: '{{conta.inst}}' }, ['Instalar o Real neste aparelho']],
         ['button', { class: 'b2', onClick: '{{conta.json}}' }, ['Exportar dados da família (JSON)']],
         ['button', { class: 'b2', onClick: '{{conta.csv}}' }, ['Exportar registros (planilha CSV)']],
         ['button', { class: 'b2', style: 'color: #ff5a5a', onClick: '{{conta.sair}}' }, ['Sair']],

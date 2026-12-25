@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 const dist = path.resolve('dist');
-const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.json': 'application/json' };
+const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 http.createServer((q, r) => {
   let f = path.join(dist, decodeURIComponent(q.url.split('?')[0]));
   if (!f.startsWith(dist)) { r.writeHead(403); return r.end(); }

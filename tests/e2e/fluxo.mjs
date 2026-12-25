@@ -322,6 +322,67 @@ try {
   console.log('  resposta pelo agendamento:', resp && resp.status_code, resp && String(resp.content).slice(0, 120));
   assert.equal(resp && resp.status_code, 200, 'limpar-contas respondeu ao banco');
 
+  passo('manter conectado: desmarcado, a sessão fica só na aba; marcado, o Real abre direto numa aba nova');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: 'pt-BR' });
+    const pm = await ctx.newPage(); pm.nome = 'manter';
+    pm.on('pageerror', (e) => erros.push(`[manter] ${e.message}`));
+    const sessaoEm = () => pm.evaluate(() => ({
+      aparelho: Object.keys(localStorage).some((k) => k.startsWith('sb-')),
+      aba: Object.keys(sessionStorage).some((k) => k.startsWith('sb-')),
+    }));
+    await pm.goto(APP);
+    const opcao = pm.getByRole('checkbox', { name: 'Manter conectado neste aparelho' });
+    assert.equal(await opcao.getAttribute('aria-checked'), 'false', 'começa desmarcada');
+    await pm.getByLabel('E-mail', { exact: true }).fill('titular1@exemplo.com');
+    await pm.getByLabel('Senha', { exact: true }).fill(SENHA);
+    await pm.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await pm.getByRole('button', { name: 'Lançar' }).first().waitFor({ timeout: 20000 });
+    assert.deepEqual(await sessaoEm(), { aparelho: false, aba: true });
+    const nova = await ctx.newPage(); nova.nome = 'manter-aba';
+    await nova.goto(APP);
+    await nova.getByRole('button', { name: 'Entrar', exact: true }).waitFor();
+    await nova.close();
+    await pm.getByRole('button', { name: 'Config.' }).first().click();
+    await pm.getByRole('button', { name: 'Sair', exact: true }).click();
+    await pm.getByRole('button', { name: 'Entrar', exact: true }).waitFor();
+    await pm.getByLabel('E-mail', { exact: true }).fill('titular1@exemplo.com');
+    await pm.getByLabel('Senha', { exact: true }).fill(SENHA);
+    await opcao.click();
+    assert.equal(await opcao.getAttribute('aria-checked'), 'true');
+    await pm.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await pm.getByRole('button', { name: 'Lançar' }).first().waitFor({ timeout: 20000 });
+    assert.deepEqual(await sessaoEm(), { aparelho: true, aba: false });
+    const outra = await ctx.newPage(); outra.nome = 'manter-aba2';
+    await outra.goto(APP);
+    await outra.getByRole('button', { name: 'Lançar' }).first().waitFor({ timeout: 20000 });
+    await ctx.close();
+  }
+
+  passo('celular: faixa para instalar o Real, manifesto com os ícones e o passo a passo no iPhone');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'pt-BR',
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
+    const pc = await ctx.newPage(); pc.nome = 'celular';
+    pc.on('pageerror', (e) => erros.push(`[celular] ${e.message}`));
+    await pc.goto(APP);
+    const faixa = pc.getByRole('region', { name: 'Instalar o Real' });
+    await faixa.waitFor();
+    await faixa.getByRole('button', { name: 'Instalar' }).click();
+    await pc.getByRole('dialog', { name: 'Instalar o Real' }).getByText('Adicionar à Tela de Início').waitFor();
+    await pc.getByRole('button', { name: 'Entendi' }).click();
+    await faixa.getByRole('button', { name: 'Agora não' }).click();
+    await pc.reload();
+    await pc.getByRole('button', { name: 'Entrar', exact: true }).waitFor();
+    assert.equal(await pc.getByRole('region', { name: 'Instalar o Real' }).count(), 0, '"Agora não" esconde a faixa');
+    const man = await (await pc.request.get(new URL('manifest.webmanifest', APP).href)).json();
+    assert.equal(man.display, 'standalone');
+    for (const ic of man.icons) assert.equal((await pc.request.get(new URL(ic.src, APP).href)).status(), 200, 'ícone ' + ic.src);
+    await ctx.close();
+    // no computador a faixa não aparece
+    assert.equal(await pa.getByRole('region', { name: 'Instalar o Real' }).count(), 0);
+  }
+
   passo('registros de acesso aparecem para o admin, sem dados financeiros');
   const acessos = (await q1('select count(*)::int n from public.access_log')).n;
   assert.ok(acessos >= 5, 'acessos registrados: ' + acessos);
