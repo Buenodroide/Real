@@ -8,3 +8,5 @@ supabase/.branches/
 .DS_Store
 src/ui/template.gen.json
 dist/
+demo-dist/
+tutorial/
