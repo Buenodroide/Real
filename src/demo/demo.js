@@ -4,6 +4,7 @@ import { Component as PreactComponent, h, render } from 'preact';
 import { makeCore } from '../core/real-core.cjs';
 import { renderTemplate } from '../ui/render.js';
 import TEMPLATE from '../ui/template.gen.json';
+import { ligarVoltar } from '../ui/voltar.js';
 
 class Tela extends PreactComponent {
   render() { return renderTemplate(TEMPLATE, this.renderVals()); }
@@ -11,6 +12,7 @@ class Tela extends PreactComponent {
 const core = makeCore(Tela);
 
 class Demo extends core.Component {
+  componentDidMount() { if (super.componentDidMount) super.componentDidMount(); this._voltar = ligarVoltar(() => this.voltar()); }
   renderVals() {
     const v = super.renderVals();
     v.vozTit = 'Fale o valor'; v.vozTxt = ''; v.vozBtn = 'Aguardando…'; v.vozOk = () => {};

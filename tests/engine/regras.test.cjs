@@ -340,4 +340,40 @@ let c=mk();
  ok('31q. A área de administração não mostra dados financeiros de nenhuma família',!/R\$/.test(adm))
  const c2=new C({startOnboarding:false,admin:false});c2.setState=function(u){Object.assign(this.state,typeof u=='function'?u(this.state):u)};c2.state.rec=false;const nav=c2.renderVals().nav.map(n=>n.l);
  ok('31r. Quem não é administrador da plataforma não vê o menu Admin',!nav.includes('Admin'),nav.join(', '))}
+// ===== 32. Lembrete mensal de pagamento =====
+{const c=mk();c.state.rec=false;coverAll(c);const cat=c.state.cats.find(x=>x.vn>0),hoje=+c.state.today.slice(8,10);
+ c.editCat(cat);Object.assign(c.state.form.data,{lon:true,ldia:String(hoje)});c.save(false);
+ const V=()=>c.renderVals(),x=catBy(c.state,cat.id);
+ ok('32a. Ligar o lembrete na edição da categoria guarda o dia e mostra o aviso no dia',x.lemb&&x.lemb.on&&x.lemb.dia===hoje&&V().showLem&&/Hoje é dia de pagar/.test(V().lem.quando));
+ const fs=c.state.form;c.editCat(x);const campos=c.renderVals().form.fields.map(f=>f.l);c.state.form.data.lon=false;const sem=c.renderVals().form.fields.map(f=>f.l);c.state.modal=null;c.state.form=null;
+ ok('32b. O dia do lembrete só aparece com o lembrete ligado',campos.includes('Dia do lembrete')&&!sem.includes('Dia do lembrete'));
+ V().lemAmanha();const sumiu=!V().showLem;day(c);const volta=V().showLem;
+ ok('32c. “Lembrar amanhã” some hoje e volta no dia seguinte',sumiu&&volta);
+ const L0=c.state.led.length,F0=F(c);V().lemPago();const M=M0(c.state),pago=c.state.lpg[cat.id+':'+M],row=V().groups.flatMap(g=>g.isG?g.cats:[g.c]).find(r=>r.id===cat.id);
+ ok('32d. “Já paguei” marca a bolinha do mês no Plano $ e não avisa mais',pago&&row.lb&&row.lbOn==='on'&&!V().showLem);
+ ok('32e. Marcar como pago não cria lançamento nem muda saldo',c.state.led.length===L0&&F(c)===F0);
+ let n=0;while(M0(c.state)===M&&n<40){day(c);n++}while(occ(c.state,M0(c.state),hoje)>c.state.today)day(c);coverAll(c);
+ ok('32f. No mês seguinte a bolinha volta desmarcada e o aviso reaparece no dia',!(c.state.lpg[cat.id+':'+M0(c.state)])&&V().showLem);
+ V().lemOk();day(c);ok('32g. “OK” não lembra de novo no mesmo mês',!V().showLem);
+ const c2=mk();c2.state.rec=false;coverAll(c2);const k2=c2.state.cats.find(x=>x.vn>0);c2.editCat(k2);Object.assign(c2.state.form.data,{lon:true,ldia:'1'});c2.save(false);
+ ok('32h. Lembrete ligado depois do dia começa só no mês seguinte',occ(c2.state,M0(c2.state),1)<c2.state.today?!c2.renderVals().showLem:true);
+}
+// ===== 33. Voltar uma tela pelo gesto do aparelho =====
+{const c=mk();c.state.rec=false;coverAll(c);const r=[];
+ c.state.pg='parc';r.push(c.voltar()&&c.state.pg==='plano');
+ c.state.pg='inflacao';c.voltar();r.push(c.state.pg==='graf');c.voltar();r.push(c.state.pg==='plano');
+ c.state.pg='padrao';r.push(c.voltar()&&c.state.pg==='plano');
+ c.state.pg='padrao';c.editCat(c.state.cats[0]);r.push(c.voltar()&&c.state.modal===null&&c.state.pg==='padrao');
+ c.state.pg='plano';r.push(c.voltar()===false);
+ ok('33. Gesto de voltar: sobe uma tela, abas voltam ao Plano $, fecha janelas e na tela inicial deixa o aparelho decidir',r.every(Boolean),r.join(','))}
+// ===== 34. Cobrir déficit proporcionalmente só com as reservas marcadas =====
+{const c=mk();c.state.rec=false;coverAll(c);const DA=der(c.state),cat=c.state.cats.find(x=>DA[x.id].D+DA[x.id].R>0&&x.vn>0),pay=c.state.pays.find(p=>p.act!==false&&!p.cred);
+ c.state.L=Object.assign({},LEMPTY,{cents:DA[cat.id].D+Math.max(0,DA[cat.id].R)+3000,c:cat.id,f:pay.id});c.state.modal=null;c.lancarOk();
+ const m=c.covModel(c.state),x=m.defs[0],marc=m.srcs.slice(0,2).map(s=>s.id);
+ ok('34a. O botão novo fica desativado sem nenhuma reserva marcada',c.state.modal==='cov'&&c.renderVals().covV.secs[0].semSel===true);
+ const V=()=>c.renderVals().covV.secs[0];V().rows.find(r=>r.n===catBy(c.state,marc[0]).n).marca();V().rows.find(r=>r.n===catBy(c.state,marc[1]).n).marca();V().sel();
+ const m2=c.covModel(c.state),vs=m2.srcs.map(s=>m2.val(x.c,s.id)),tot=vs.reduce((a,b)=>a+b,0),so=m2.srcs.every((s,i)=>marc.includes(s.id)||vs[i]===0)&&m2.val(x.c,'free')===0;
+ const a=m2.val(x.c,marc[0]),b=m2.val(x.c,marc[1]),ra=m.DA[marc[0]].R,rb=m.DA[marc[1]].R,prop=Math.abs(a*rb-b*ra)<=Math.max(ra,rb);
+ ok('34b. Só as marcadas cedem, na proporção do que cada uma tem, e o total cobre o déficit',so&&tot===x.need&&prop,B(a)+' + '+B(b)+' = '+B(tot));
+ c.covOk(false);ok('34c. A cobertura grava as transferências e salva o lançamento',c.state.modal===null&&deficits(c.state).length===0&&!Object.keys(c.state.covSel||{}).length)}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;

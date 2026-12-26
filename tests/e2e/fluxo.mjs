@@ -290,7 +290,7 @@ try {
   }
   await pt.reload();
   await pt.getByRole('button', { name: 'Plano $' }).first().click();
-  await pt.getByText('Mais', { exact: true }).first().click();
+  await pt.getByRole('button', { name: 'Mais: Reserva, Futuro e Análise de gastos' }).first().click();
   const analise = pt.getByText('Análise de gastos', { exact: true }).first();
   if (!(await analise.isVisible())) await pt.getByText('Gráficos', { exact: true }).first().click();
   await analise.click();

@@ -1,15 +1,15 @@
 const PAYCOL={cc:'#22c55e',pb:'#3b82f6',pt:'#e0218a'};
 const PG={
  lancar:{tab:'lancar',t:'Lançar'},
- plano:{tab:'plano',t:'Plano $',row:[['rd','Receitas & Despesas'],['parc','Parc'],['prog','Prog'],['graf','Mais']]},
- rd:{tab:'plano',t:'Receitas & Despesas',up:'plano',row:[['extras','Extras'],['ia','Despesas anuais']]},
- extras:{tab:'plano',t:'Receitas extras',up:'rd'},xdist:{tab:'plano',t:'Distribuir receita extra',up:'extras'},ia:{tab:'plano',t:'Despesas anuais',up:'rd'},
+ plano:{tab:'plano',t:'Plano $',row:[['rd','Receitas & Despesas'],['parc','Parcelas'],['prog','Programados'],['graf','»','Mais: Reserva, Futuro e Análise de gastos']]},
+ rd:{tab:'plano',t:'Receitas & Despesas',up:'plano',row:[['extras','Receitas anuais'],['ia','Despesas anuais']]},
+ extras:{tab:'plano',t:'Receitas anuais',up:'rd'},xdist:{tab:'plano',t:'Distribuir receita anual',up:'extras'},ia:{tab:'plano',t:'Despesas anuais',up:'rd'},
  parc:{tab:'plano',t:'Parcelamentos',up:'plano'},prog:{tab:'plano',t:'Programados',up:'plano'},
  graf:{tab:'plano',t:'Mais · Gráficos',up:'plano',row:[['reserva','Reserva'],['futuro','Futuro'],['inflacao','Análise de gastos']]},
  inflacao:{tab:'plano',t:'Análise de gastos',up:'graf'},
  reserva:{tab:'plano',t:'Reserva',up:'graf'},futuro:{tab:'plano',t:'Cenário futuro',up:'graf',row:[['gp','Gastos planejados'],['proj','Projeção']]},
  gp:{tab:'plano',t:'Gastos planejados',up:'futuro'},proj:{tab:'plano',t:'Projeção · 18 meses',up:'futuro'},
- padrao:{tab:'padrao',t:'Padrão'},saldo:{tab:'saldo',t:'Saldo',row:[['cred','Cred']]},cred:{tab:'saldo',t:'Cartões de crédito',up:'saldo'},
+ padrao:{tab:'padrao',t:'Padrão'},saldo:{tab:'saldo',t:'Saldo',row:[['cred','Cartões']]},cred:{tab:'saldo',t:'Cartões de crédito',up:'saldo'},
  config:{tab:'config',t:'Configurações'},admin:{tab:'admin',t:'Administração da plataforma'}
 };
 const ICO={lancar:'M5 19L15 9M13 11l2-6h4v4l-6 2',plano:'M4 19V10M10 19V5M16 19v-7M21 19H3',padrao:'M4 6h16M4 12h10M4 18h13',saldo:'M3 7h18v12H3zM3 11h18M16 15h2',admin:'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',config:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2'};
@@ -25,6 +25,15 @@ class Component extends DCLogic {
  componentWillUnmount(){clearInterval(this._iv)}
  up(f){this.setState(s=>{const c=clone(s);f(c);c.top=fixTop(c);sync(c);return c})}
  pd(fn,ok){const err=fn(clone(this.state.plat),this.state);if(err)return this.toast(err);this.up(s=>{fn(s.plat,s)});if(ok)this.toast(ok)}
+ // voltar uma tela (gesto de voltar do aparelho). Devolve false na tela inicial, onde o aparelho decide.
+ voltar(){const S=this.state;
+  if(S.modal){if(S.modal==='cov'||S.modal==='redist')return true;if(S.modal==='warn')this.setState({modal:'form'});else this.setState({modal:null,form:null});return true}
+  if(this._pergunta)return true;
+  if(S.scr==='onb'){if(S.step>0){this.setState({step:S.step-1});return true}return false}
+  if(S.scr!=='app')return false;
+  const P=PG[S.pg]||PG.plano;if(P.up){this.setState({pg:P.up});return true}
+  if(S.pg!=='plano'){this.setState({pg:'plano'});return true}
+  return false}
  toast(t){this.setState({toast:t});clearTimeout(this._t);this._t=setTimeout(()=>this.setState({toast:null}),3200)}
  ask(msg,fn,yes){this._cf=fn;this.setState({modal:'confirm',cfMsg:msg,cfYes:yes||'Excluir'})}
  openForm(kind,title,fields,data,ctx,note){this.setState({modal:'form',form:{kind,title,fields,data,ctx,note:note||''}})}
@@ -32,13 +41,13 @@ class Component extends DCLogic {
  payOpts(S){return S.pays.filter(p=>p.act!==false).map(p=>({v:p.id,n:p.n}))}
  cardOpts(S){return cards(S).map(p=>({v:p.id,n:p.n}))}
  bankOpts(S){return S.banks.map(b=>({v:b.id,n:b.n}))}
- editCat(c){const S=this.state;this.openForm('cat',c?'Editar categoria':'Nova categoria',[{k:'n',l:'Descrição',t:'text'},{k:'v',l:'Valor mensal (vale a partir do próximo mês)',t:'num'},{k:'g',l:'Gênero',t:'sel',o:[{v:'',n:'— sem gênero —'}].concat(S.genres.map(g=>({v:g.id,n:g.n})))},{k:'auto',l:'Reserva automática (cofrinho)',t:'dot'}],
-  c?{n:c.n,v:cStr(c.vn),g:c.g||'',auto:c.auto}:{n:'',v:'',g:'',auto:false},c&&c.id,(c?'Este mês continua com '+brl(c.v)+'. O novo valor mensal passa a valer na próxima virada.':'A categoria nova começa com valor zero neste mês e recebe o valor mensal a partir da próxima virada.')+' '+this.roomTxt(S,c?c.vn:0))}
+ editCat(c){const S=this.state;this.openForm('cat',c?'Editar categoria':'Nova categoria',[{k:'n',l:'Descrição',t:'text'},{k:'v',l:'Valor mensal (vale a partir do próximo mês)',t:'num'},{k:'g',l:'Gênero',t:'sel',o:[{v:'',n:'— sem gênero —'}].concat(S.genres.map(g=>({v:g.id,n:g.n})))},{k:'auto',l:'Reserva automática (cofrinho)',t:'dot'},{k:'lon',l:'Lembrete mensal de pagamento',t:'dot'},{k:'ldia',l:'Dia do lembrete',t:'sel',when:'lon',o:Array.from({length:31},(_,i)=>({v:String(i+1),n:'Dia '+(i+1)}))}],
+  c?{n:c.n,v:cStr(c.vn),g:c.g||'',auto:c.auto,lon:!!(c.lemb&&c.lemb.on),ldia:String(c.lemb?c.lemb.dia:10)}:{n:'',v:'',g:'',auto:false,lon:false,ldia:'10'},c&&c.id,(c?'Este mês continua com '+brl(c.v)+'. O novo valor mensal passa a valer na próxima virada.':'A categoria nova começa com valor zero neste mês e recebe o valor mensal a partir da próxima virada.')+' '+this.roomTxt(S,c?c.vn:0))}
  roomTxt(S,own){const room=renda(S)-sumBy(S.cats,x=>x.vn)+own;return room>=0?'O orçamento não pode passar da renda mensal ('+brl(renda(S))+'): esta categoria pode ter até '+brl(room)+'.':'O orçamento já está '+brl(-room+own)+' acima da renda mensal: só é possível reduzir.'}
  editGenre(g){this.openForm('genre',g?'Renomear gênero':'Novo gênero',[{k:'n',l:'Nome do gênero',t:'text'}],{n:g?g.n:''},g&&g.id)}
  editFonte(f){const S=this.state;this.openForm('fonte',f?'Editar receita':'Nova receita mensal',[{k:'n',l:'Descrição',t:'text'},{k:'v',l:'Valor mensal',t:'num'},{k:'dia',l:'Dia de pagamento',t:'num'},{k:'b',l:'Destino do recurso',t:'sel',o:this.bankOpts(S)},{k:'ask',l:'Pedir confirmação de recebimento',t:'dot'}],
   f?{n:f.n,v:cStr(f.v),dia:String(f.dia),b:f.b,ask:f.ask}:{n:'',v:'',dia:'5',b:S.banks[0]&&S.banks[0].id,ask:true},f&&f.id,'Mudanças valem para os próximos meses. Recebimentos já registrados não mudam. Sem confirmação, a receita entra sozinha no dia.')}
- editExtra(e){const S=this.state;this.openForm('extra',e?'Editar receita extra':'Nova receita extra',[{k:'n',l:'Descrição',t:'text'},{k:'v',l:'Valor',t:'num'},{k:'dt',l:'Data de pagamento (repete todo ano)',t:'date'},{k:'b',l:'Destino do recurso',t:'sel',o:this.bankOpts(S)}],
+ editExtra(e){const S=this.state;this.openForm('extra',e?'Editar receita anual':'Nova receita anual',[{k:'n',l:'Descrição',t:'text'},{k:'v',l:'Valor',t:'num'},{k:'dt',l:'Data de pagamento (repete todo ano)',t:'date'},{k:'b',l:'Destino do recurso',t:'sel',o:this.bankOpts(S)}],
   e?{n:e.n,v:cStr(e.v),dt:e.y0+'-'+e.md,b:e.b}:{n:'',v:'',dt:'2027-01-10',b:S.banks[0]&&S.banks[0].id},e&&e.id)}
  newParc(){const S=this.state;this.openForm('parcnew','Novo parcelamento',[{k:'c',l:'Categoria',t:'sel',o:this.catOpts(S)},{k:'card',l:'Cartão',t:'sel',o:this.cardOpts(S)},{k:'v',l:'Valor total da compra',t:'num'},{k:'n',l:'Quantidade de parcelas',t:'num'},{k:'dt',l:'Data da 1ª parcela',t:'date'},{k:'d',l:'Descrição',t:'text'}],
   {c:flat(S)[0].id,card:(cards(S)[0]||{}).id,v:'',n:'2',dt:S.today,d:''},null,'Parcelas anteriores ao início do uso do Real não são lançadas de novo: só as que vencem a partir de agora.')}
@@ -65,10 +74,12 @@ class Component extends DCLogic {
   if(F.kind==='pay'&&(d.cred||F.fields.some(f=>f.k==='fech'))&&(+d.fech<1||+d.fech>31||+d.venc<1||+d.venc>31))return this.toast('Dias de fechamento e vencimento: de 1 a 31.');
   const ts=Date.now();
   this.up(s=>{const L=(k,mk)=>{if(id){const o=s[k].find(x=>x.id===id);Object.assign(o,mk(o))}else s[k].push(Object.assign({id:uid('x')},mk(null)))};
-   if(F.kind==='cat'){if(id)Object.assign(catBy(s,id),{n:d.n||'Categoria',vn:toC(d.v),g:d.g||null,auto:!!d.auto});else s.cats.push({id:uid('c'),n:d.n||'Nova categoria',v:0,vn:toC(d.v),g:d.g||null,auto:!!d.auto,r0:'0',s0:'0'})}
+   if(F.kind==='cat'){const o=id?catBy(s,id):null,ol=o&&o.lemb,dia=Math.min(31,Math.max(1,+d.ldia||10)),
+     lemb=d.lon?{on:true,dia,desde:ol&&ol.on&&ol.dia===dia?ol.desde:s.today}:(ol?Object.assign({},ol,{on:false}):null);
+    if(o)Object.assign(o,{n:d.n||'Categoria',vn:toC(d.v),g:d.g||null,auto:!!d.auto,lemb});else s.cats.push({id:uid('c'),n:d.n||'Nova categoria',v:0,vn:toC(d.v),g:d.g||null,auto:!!d.auto,lemb,r0:'0',s0:'0'})}
    if(F.kind==='genre')L('genres',()=>({n:d.n||'Novo gênero'}));
    if(F.kind==='fonte'){const dia=Math.min(31,Math.max(1,+d.dia||1));L('fontes',o=>({n:d.n||'Receita',v:toC(d.v),dia,b:d.b,ask:!!d.ask,L0:o?o.L0:(occ(s,M,dia)>=s.today?M:M+1)}))}
-   if(F.kind==='extra')L('extras',o=>({n:d.n||'Receita extra',v:toC(d.v),md:d.dt.slice(5),y0:o?o.y0:+d.dt.slice(0,4),b:d.b,dest:o?o.dest:{}}));
+   if(F.kind==='extra')L('extras',o=>({n:d.n||'Receita anual',v:toC(d.v),md:d.dt.slice(5),y0:o?o.y0:+d.dt.slice(0,4),b:d.b,dest:o?o.dest:{}}));
    if(F.kind==='parcnew')s.parcs.push({id:uid('p'),c:d.c,card:d.card,v:toC(d.v),n:Math.max(2,+d.n||2),dt:d.dt||s.today,d:d.d||'Compra parcelada'});
    if(F.kind==='parc')Object.assign(s.parcs.find(x=>x.id===id),{d:d.d,c:d.c});
    if(F.kind==='prog'){const dia=Math.min(31,Math.max(1,+d.dia||1));L('progs',o=>({c:d.c,d:d.d||'Programado',dia,v:toC(d.v),f:d.f,L0:o?o.L0:(occ(s,M,dia)>s.today?M:M+1)}))}
@@ -114,7 +125,7 @@ class Component extends DCLogic {
   this.toast(kind==='nao'?'Vou perguntar de novo em '+ddmm(S.recDate)+'.':kind==='skip'?'Registrado: esta receita não entra neste mês.':'Recebimento registrado.')}
  applyRec(s,p,kind,v,dest,no){const ts=Date.now();
   if(kind==='sim'||kind==='val'){put(s,{id:'rec:'+p.key,t:'rec',dt:s.today,b:p.x.b,v,d:p.x.n,ts});
-   if(p.k==='e'){const ds=dest||p.x.dest;Object.keys(ds).forEach(c=>{if(ds[c]>0&&catBy(s,c))put(s,{id:'xr:'+p.key+':'+c,t:'xr',dt:s.today,c,v:ds[c],d:'Receita extra · '+p.x.n})})}
+   if(p.k==='e'){const ds=dest||p.x.dest;Object.keys(ds).forEach(c=>{if(ds[c]>0&&catBy(s,c))put(s,{id:'xr:'+p.key+':'+c,t:'xr',dt:s.today,c,v:ds[c],d:'Receita anual · '+p.x.n})})}
    if(kind==='val'&&s.recDef){const o=(p.k==='f'?s.fontes:s.extras).find(x=>x.id===p.x.id);o.v=v}}
   if(kind==='nao')s.snz[p.key]=s.recDate;
   if(kind==='skip')s.skip[p.key]=true;
@@ -136,13 +147,13 @@ class Component extends DCLogic {
   this.setState({modal:'lconf'})}
  lancarOk(){const S=this.state,P=this.lEntries(S),V=virt(S,P),before=deficits(S),after=deficits(V);
   const worse=after.some(a=>{const b=before.find(x=>x.c===a.c);return !b||a.need>b.need});
-  if(worse)return this.setState({modal:'cov',covPend:P,covVal:{}});
+  if(worse)return this.setState({modal:'cov',covPend:P,covVal:{},covSel:{}});
   this.commit(P,[],{})}
  commit(P,trs,ack){const S=this.state,c=S.L.c,rz=S.realize;
   this.up(s=>{if(P){P.entries.forEach(e=>put(s,rz?Object.assign({},e,{pl:rz.k+':'+rz.id+':'+(rz.Y||'')}):e));P.parcs.forEach(p=>s.parcs.push(p))}trs.forEach(t=>put(s,t));Object.keys(ack).forEach(k=>s.ack[k]=(s.ack[k]||0)+ack[k]);
    if(P&&rz){const x=s[rz.k].find(q=>q.id===rz.id);if(x){if(rz.k==='gp')x.done=true;else{x.done=x.done||{};x.done[rz.Y]=true}}}
    if(P){s.recent=[c].concat(s.recent.filter(x=>x!==c)).slice(0,40);s.L=Object.assign({},LEMPTY);s.realize=null}
-   s.modal=null;s.covPend=null;s.covVal={}});
+   s.modal=null;s.covPend=null;s.covVal={};s.covSel={}});
   this.toast(P?(S.L.est?'Estorno lançado ✓':'Lançado em '+ml(M0(S))+' ✓')+(trs.length?' Déficit coberto.':''):'Déficit coberto.')}
  realizar(o){const S=this.state,p=payBy(S,o.x.f),cr=!!(p&&p.cred),parc=o.x.p>1&&cr;
   this.setState({pg:'lancar',modal:null,realize:{k:o.k,id:o.x.id,Y:o.Y},L:Object.assign({},LEMPTY,{cents:o.x.v,parc,np:parc?o.x.p:2,desc:o.x.d,c:o.x.c,other:S.favs.indexOf(o.x.c)<0,f:cr&&parc?null:o.x.f,card:cr?o.x.f:null})});
@@ -159,7 +170,9 @@ class Component extends DCLogic {
   const left=src=>m.cap(src)-(m.used(src)-m.val(c,src));
   const list=m.srcs.map(s=>s.id);list.forEach(s=>upd[c+'|'+s]='');upd[c+'|free']='';
   let rest=x.need;
-  if(mode==='prop'){const w=list.map(s=>Math.max(0,left(s))),tot=sumBy(w,a=>a),take=Math.min(rest,tot),sh=shareC(take,w);list.forEach((s,i)=>{if(sh[i])upd[c+'|'+s]=cStr(sh[i])});rest-=take}
+  const sel=S.covSel||{},soSel=mode==='sel';
+  if(soSel){const marc=list.concat(['free']).filter(s=>sel[c+'|'+s]),w=marc.map(s=>Math.max(0,left(s))),tot=sumBy(w,a=>a),take=Math.min(rest,tot),sh=shareC(take,w);marc.forEach((s,i)=>{if(sh[i])upd[c+'|'+s]=cStr(sh[i])});rest=0}
+  else if(mode==='prop'){const w=list.map(s=>Math.max(0,left(s))),tot=sumBy(w,a=>a),take=Math.min(rest,tot),sh=shareC(take,w);list.forEach((s,i)=>{if(sh[i])upd[c+'|'+s]=cStr(sh[i])});rest-=take}
   else{list.slice().sort((a,b)=>left(b)-left(a)).forEach(s=>{const t=Math.min(rest,Math.max(0,left(s)));if(t>0){upd[c+'|'+s]=cStr(t);rest-=t}})}
   if(rest>0){const t=Math.min(rest,Math.max(0,left('free')));if(t>0){upd[c+'|free']=cStr(t);rest-=t}}
   this.covSet(upd)}
@@ -191,7 +204,9 @@ class Component extends DCLogic {
   const ov=key=>S.drag&&S.over===key&&S.drag!==key?'#3ee0d0':'transparent';
   const fut=S.pg==='futuro',PO=planOcc(S);
   const catRow=c=>{const d=DA[c.id],key='c:'+c.id,pv=fut?proj(S,DA,c,S.fM,0,null,PO):0,neg=d.R<0;
-   return {key,id:c.id,n:c.n,P:kk(c.vn),D:kk(d.D),R:kk(d.R),Rs:d.R!==0?'/ '+kk(d.R):'',adj:neg,ok:!neg,resB:brl(d.R),
+   const lb=c.lemb&&c.lemb.on,pago=lb&&!!(S.lpg&&S.lpg[c.id+':'+M]);
+   return {key,id:c.id,n:c.n,lb:!!lb,lbOn:pago?'on':'',lbT:pago?'Pago neste mês: toque para desmarcar':'Ainda não pago neste mês: toque para marcar como pago',lbDia:lb?'dia '+c.lemb.dia:'',
+    lbPad:lb?'0':'19px',lbTog:()=>this.up(s=>{s.lpg=s.lpg||{};const k=c.id+':'+M;if(s.lpg[k])delete s.lpg[k];else s.lpg[k]=true}),P:kk(c.vn),D:kk(d.D),R:kk(d.R),Rs:d.R!==0?'/ '+kk(d.R):'',adj:neg,ok:!neg,resB:brl(d.R),
     pig:c.auto?'#39ff14':'#4b5563',pigT:c.auto?'Reserva automática ligada: toque para desligar':'Reserva automática desligada: toque para ligar',
     tog:()=>this.up(s=>{const x=catBy(s,c.id);x.auto=!x.auto}),edit:()=>this.editCat(c),del:()=>this.delCat(c),
     out:()=>this.up(s=>{catBy(s,c.id).g=null}),grab:grab(key),ov:ov(key),sw:()=>this.transf(c),
@@ -208,7 +223,7 @@ class Component extends DCLogic {
    return {isG:false,isC:true,key:'c:'+e.c.id,c:catRow(e.c),cats:[]}});
   // páginas e navegação
   const pg=S.pg,P=PG[pg]||PG.plano,tab=P.tab;
-  const row=P.row?P.row.map(r=>({l:r[1],go:()=>set({pg:r[0]})})):[];
+  const row=P.row?P.row.map(r=>({l:r[1],ic:!!r[2],tx:!r[2],aria:r[2]||r[1],fx:r[2]?'0 0 46px':'1',go:()=>set({pg:r[0]})})):[];
   const NAV=['lancar','plano','padrao','saldo','config'].concat((this.props.admin??true)?['admin']:[]);
   const nav=NAV.map(k=>({l:k==='config'?'Config.':k==='admin'?'Admin':PG[k].t,d:ICO[k],col:tab===k?'#3ee0d0':'#8696aa',bg:tab===k?'#3ee0d014':'transparent',go:()=>set({pg:k,modal:null})}));
   const W=S.colW,tpl=(k,act)=>'minmax('+W[k][0]+'px, 1fr) '+W[k].slice(1).map(x=>x+'px').join(' ')+(act?' '+act+'px':'');
@@ -230,7 +245,7 @@ class Component extends DCLogic {
   const Y=+S.today.slice(0,4);
   const extras=S.extras.map(e=>{const dist=xDest(e),y=has(S,'rec:e:'+e.id+':'+Y)?Y:(Y+'-'+e.md<S.today?Y+1:Y),k='e:'+e.id+':'+Y,rec=S.led.find(x=>x.id==='rec:'+k);
    return {n:e.n,v:brl(e.v),meta:'todo ano em '+e.md.slice(3)+'/'+e.md.slice(0,2)+' · próxima '+ddmm(y+'-'+e.md)+'/'+String(y).slice(2)+' · → '+bn(e.b),dist:'distribuído '+brl(dist)+' de '+brl(e.v),st:rec?'recebido '+brl(rec.v):S.skip[k]?'não recebido este ano':'previsto',stc:rec?'#22c55e':'#8696aa',
-   open:()=>{const xd={};Object.keys(e.dest).forEach(c=>{if(e.dest[c])xd[c]=cStr(e.dest[c])});set({pg:'xdist',xid:e.id,xd})},edit:()=>this.editExtra(e),del:()=>this.del('extras',e.id,'a receita extra “'+e.n+'”')}});
+   open:()=>{const xd={};Object.keys(e.dest).forEach(c=>{if(e.dest[c])xd[c]=cStr(e.dest[c])});set({pg:'xdist',xid:e.id,xd})},edit:()=>this.editExtra(e),del:()=>this.del('extras',e.id,'a receita anual “'+e.n+'”')}});
   const X=S.extras.find(e=>e.id===S.xid),xSum=sumBy(Object.keys(S.xd||{}),k=>toC(S.xd[k])),xRest=X?X.v-xSum:0;
   // cartões
   const CDS=allCards(S).filter(cd=>cd.act!==false||cardSt(S,cd).list.some(x=>x.st!=='paga')),cdSel=CDS.find(c=>c.id===S.credCard)||CDS[0];
@@ -472,17 +487,22 @@ class Component extends DCLogic {
   // pop-ups (ordem: receitas → déficit → orçamento acima da renda → alerta → planejados vencidos)
   const P0=app&&S.rec?pendAsk(S)[0]:null,showRec=!!P0&&!S.modal;
   const CM=app?this.covModel(S):null,showCov=!!CM&&CM.defs.length>0&&!showRec&&(S.modal==='cov'||(!S.modal&&!S.covPend));
-  const over=allocN-rd,showPdef=app&&over>0&&!S.modal&&!showRec&&!showCov&&['lancar','padrao','rd','extras','xdist'].indexOf(pg)<0;
-  const showAlert=app&&S.alertOn&&AL.show&&!S.modal&&!showRec&&!showCov&&!showPdef;
+  const LD=app?lembDue(S):[],L0=LD[0],showLem=!!L0&&!S.modal&&!showRec&&!showCov;
+  this._pergunta=showRec||showCov||showLem;
+  const over=allocN-rd,showPdef=app&&over>0&&!S.modal&&!showRec&&!showCov&&!showLem&&['lancar','padrao','rd','extras','xdist'].indexOf(pg)<0;
+  const showAlert=app&&S.alertOn&&AL.show&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef;
   const planDue=app?PO.find(o=>o.dt<S.today&&!(S.planSn&&S.planSn[o.k+o.x.id+(o.Y||'')]>=S.today)):null;
-  const showPlan=!!planDue&&!S.modal&&!showRec&&!showCov&&!showPdef&&!showAlert&&pg!=='lancar';
+  const showPlan=!!planDue&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef&&!showAlert&&pg!=='lancar';
   let covV={secs:[],falta:'',canGo:false,noGo:true,debt:false,debtTxt:'',cancel:false,title:''};
   if(showCov){const m=CM;const secs=m.defs.map(x=>{const c=catBy(S,x.c),tot=sumBy(m.srcs.map(s=>s.id).concat(['free']),s=>m.val(x.c,s)),f=x.need-tot;
     const mk=(src,n,capV)=>{const usedO=m.used(src)-m.val(x.c,src),left=capV-usedO,v=m.val(x.c,src),overC=m.used(src)>capV;let warn='';
      if(src!=='free'&&v>0){const sc=catBy(S,src);for(let mm=M;mm<M+18;mm++){if(proj(m.base,m.DA,sc,mm,-m.used(src))<0){warn='A reserva de '+sc.n+' ficará negativa em '+ml(mm)+'.';break}}}
-     return {n,avail:'disponível '+brl(Math.max(0,left)),val:m.V[x.c+'|'+src]||'',ch:e=>this.covSet({[x.c+'|'+src]:e.target.value}),over:overC,warn,hasW:!!warn,bc:overC?'#ef4444':'#243142'}};
+     const sk=x.c+'|'+src,mc=!!(S.covSel&&S.covSel[sk]);
+     return {n,avail:'disponível '+brl(Math.max(0,left)),mc:mc?'on':'',mT:(mc?'Desmarcar ':'Marcar ')+n+' para ceder valor',marca:()=>this.setState(s=>{const o=Object.assign({},s.covSel||{});if(o[sk])delete o[sk];else o[sk]=true;return {covSel:o}}),val:m.V[x.c+'|'+src]||'',ch:e=>this.covSet({[x.c+'|'+src]:e.target.value}),over:overC,warn,hasW:!!warn,bc:overC?'#ef4444':'#243142'}};
     const rows=m.srcs.map(s=>mk(s.id,s.n,m.DA[s.id].R)).concat([mk('free','Dinheiro livre',m.freeCap)]);
-    return {n:c.n,need:brl(x.need),falta:brl(f),fcol:f===0?'#22c55e':'#f5b942',rows,maior:()=>this.covFill(x.c,'maior'),prop:()=>this.covFill(x.c,'prop'),f}});
+    const nm=rows.filter(r=>r.mc).length;
+    return {n:c.n,need:brl(x.need),falta:brl(f),fcol:f===0?'#22c55e':'#f5b942',rows,maior:()=>this.covFill(x.c,'maior'),prop:()=>this.covFill(x.c,'prop'),
+     sel:()=>this.covFill(x.c,'sel'),semSel:nm===0,selL:nm?'Proporcional entre as marcadas ('+nm+')':'Proporcional entre as marcadas',f}});
    const faltaT=sumBy(secs,s=>s.f),overAny=m.defs.length&&m.srcs.map(s=>s.id).concat(['free']).some(s=>m.used(s)>m.cap(s)),allExact=secs.every(s=>s.f===0);
    const debt=m.avail<m.need;
    covV={secs,falta:brl(faltaT),fcol:faltaT===0?'#22c55e':'#f5b942',canGo:allExact&&!overAny,noGo:!(allExact&&!overAny),debt,debtTxt:debt?'Suas reservas e seu dinheiro livre não cobrem '+brl(m.need-m.avail)+'. Esse valor é uma dívida real.':'',cancel:!!S.covPend,
@@ -525,12 +545,17 @@ class Component extends DCLogic {
    lc={parc:L.parc,av:!L.parc&&!L.est,est:L.est,v:brl(v),cat,np:L.np+'X',desc:(L.desc||'').toUpperCase(),pay:pn(L.f),pcol:pc(L.f),card:cards(S).length>1?' no '+pn(L.card||cards(S)[0].id):'',
     dtTxt:lDt!==S.today?' com data de '+ddmm(lDt)+(lPrev?' (mês anterior)':''):'',ws:ws.map(t=>({t})),hasW:ws.length>0,w1:w1||{opts:[]},hasW1:!!w1,w2:w2||{},hasW2:!!w2,anyW:!!(w1||w2),noW:!(w1||w2),D:brl(d.D),R:brl(d.R),
     estNote:L.est?(lPrev?'O valor volta para a reserva da categoria, pelo mesmo caminho do pagamento.':'O valor volta para o disponível da categoria, pelo mesmo caminho do pagamento.'):''}}
+  // lembrete de pagamento
+  const lem=L0?{n:L0.c.n,quando:L0.dt===S.today?'Hoje é dia de pagar':'Estava previsto para '+ddmm(L0.dt)+' o pagamento de',kind:'Lembrete mensal · dia '+L0.c.lemb.dia,mais:LD.length>1?'Mais '+(LD.length-1)+' lembrete(s) depois deste.':''}:{};
+  const lemAns=k=>{if(!L0)return;const key=L0.c.id+':'+L0.L;this.up(s=>{s.lsn=s.lsn||{};s.lpg=s.lpg||{};
+    if(k==='pago'){s.lpg[key]=true;delete s.lsn[key]}else if(k==='amanha')s.lsn[key]=addDays(s.today,1);else s.lsn[key]='ok'});
+   this.toast(k==='pago'?'“'+L0.c.n+'” marcada como paga neste mês.':k==='amanha'?'Vou lembrar de novo amanhã.':'Certo. A bolinha de “'+L0.c.n+'” continua desmarcada no Plano $.')};
   // recebimento
-  const rec=P0?{n:P0.x.n,v:brl(P0.v),when:'previsto para '+ddmm(P0.exp),kind:P0.k==='f'?'Receita mensal':'Receita extra',isF:P0.k==='f',dest:P0.k==='e'&&xDest(P0.x)?brl(xDest(P0.x))+' já distribuídos irão para as reservas.':'',hasDest:P0.k==='e'&&xDest(P0.x)>0}:{};
+  const rec=P0?{n:P0.x.n,v:brl(P0.v),when:'previsto para '+ddmm(P0.exp),kind:P0.k==='f'?'Receita mensal':'Receita anual',isF:P0.k==='f',dest:P0.k==='e'&&xDest(P0.x)?brl(xDest(P0.x))+' já distribuídos irão para as reservas.':'',hasDest:P0.k==='e'&&xDest(P0.x)>0}:{};
   const RD=S.redist,redist=RD?{v:brl(RD.v),rows:Object.keys(RD.vals).map(c=>({n:cn(c),val:RD.vals[c],ch:e=>{const v=e.target.value;this.setState(s=>({redist:Object.assign({},s.redist,{vals:Object.assign({},s.redist.vals,{[c]:v})})}))}})),
    rest:brl(RD.v-sumBy(Object.keys(RD.vals),c=>toC(RD.vals[c]))),bad:RD.v-sumBy(Object.keys(RD.vals),c=>toC(RD.vals[c]))<0}:{rows:[]};
   // formulário
-  const F=S.form,form=F?{title:F.title,note:F.note,hasNote:!!F.note,err:F.err||'',hasErr:!!F.err,fields:F.fields.map(f=>({l:f.l,val:F.data[f.k]==null?'':F.data[f.k],txt:f.t==='text'||f.t==='num'||f.t==='date',sel:f.t==='sel',dot:f.t==='dot',it:f.t==='date'?'date':'text',im:f.t==='num'?'decimal':'text',o:f.o||[],on:F.data[f.k]?'on':'',
+  const F=S.form,form=F?{title:F.title,note:F.note,hasNote:!!F.note,err:F.err||'',hasErr:!!F.err,fields:F.fields.filter(f=>!f.when||F.data[f.when]).map(f=>({l:f.l,val:F.data[f.k]==null?'':F.data[f.k],txt:f.t==='text'||f.t==='num'||f.t==='date',sel:f.t==='sel',dot:f.t==='dot',it:f.t==='date'?'date':'text',im:f.t==='num'?'decimal':'text',o:f.o||[],on:F.data[f.k]?'on':'',
    ch:e=>{const v=e.target.value;this.setState(s=>({form:Object.assign({},s.form,{err:'',data:Object.assign({},s.form.data,{[f.k]:v})})}))},
    tg:()=>this.setState(s=>({form:Object.assign({},s.form,{data:Object.assign({},s.form.data,{[f.k]:!s.form.data[f.k]})})}))}))}:{fields:[]};
   const pick=S.modal==='pick'?S.cats.filter(c=>c.g!==S.pickG).map(c=>({n:c.n,cur:c.g?'hoje em '+S.genres.find(g=>g.id===c.g).n:'sem gênero',p:()=>{this.up(s=>{catBy(s,c.id).g=s.pickG});this.toast('“'+c.n+'” associada.')}})):[];
@@ -596,7 +621,7 @@ class Component extends DCLogic {
    groups,allD:kk(sumBy(S.cats,c=>DA[c.id].D)),allR:kk(sumBy(S.cats,c=>DA[c.id].R)),allP:kk(sumBy(S.cats,c=>c.v)),
    tPlano:tpl('plano'),hPlano:hdr('plano',['Categoria','D','R','P']),
    newGenre:()=>this.editGenre(null),newCat:()=>this.editCat(null),
-   fontes,newFonte:()=>this.editFonte(null),rendaTxt:'inclui '+brl(rd-sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v))+'/mês das receitas extras não destinadas (÷ 12)',
+   fontes,newFonte:()=>this.editFonte(null),rendaTxt:'inclui '+brl(rd-sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v))+'/mês das receitas anuais não destinadas (÷ 12)',
    extras,newExtra:()=>this.editExtra(null),xN:X?X.n:'',xV:X?brl(X.v):'',xRest:brl(xRest),xCol:xRest<0?'#ff5a5a':xRest===0?'#22c55e':'#f5b942',xBad:xRest<0,xDate:X?'todo ano em '+X.md.slice(3)+'/'+X.md.slice(0,2)+' · vai para as reservas quando o recebimento for confirmado':'',
    xSave:()=>{if(xRest<0)return this.toast('A soma passa do valor da receita. Reduza antes de salvar.');
     {const T=clone(S),e=T.extras.find(q=>q.id===S.xid),d={};Object.keys(S.xd||{}).forEach(c=>{const v=toC(S.xd[c]);if(v>0)d[c]=v});e.dest=d;const r2=renda(T);
@@ -644,11 +669,12 @@ class Component extends DCLogic {
     famMem,iTit,oneTit:titCount(own)<2,memE:PL.memE,setMemE:e=>pset({memE:e.target.value}),memP:PL.memP,setMemP:e=>pset({memP:e.target.value}),papeis:PAPEIS.map(x=>({v:x[0],n:x[1]})),
     memInv:()=>this.pd(P=>memInvite(P,own.id,PL.memE,PL.memP),'Convite enviado para '+(PL.memE||'').trim().toLowerCase()+'.'),
     papTxt:PAPEIS.map(x=>({n:x[1],t:PAPEL_TXT[x[0]]}))},
+   showLem,lem,lemOk:()=>lemAns('ok'),lemPago:()=>lemAns('pago'),lemAmanha:()=>lemAns('amanha'),
    showRec,rec,recQ:S.recMode==='q',recNao:S.recMode==='nao',recVal:S.recMode==='val',recAmt:(S.recCents/100).toLocaleString('pt-BR',{minimumFractionDigits:2}),rpad,
    recSim:()=>this.recAns('sim'),recNaoB:()=>this.recAns('nao'),recSkip:()=>this.recAns('skip'),recValB:()=>this.recAns('val'),recBack:()=>set({recMode:'q'}),
    recDate:S.recDate,setRecDate:e=>set({recDate:e.target.value}),recNoOn:S.recNo?'on':'',togRecNo:()=>set({recNo:!S.recNo}),recDefOn:S.recDef?'on':'',togRecDef:()=>set({recDef:!S.recDef}),
    mRedist:S.modal==='redist',redist,redistOk:()=>this.redistOk(),redistBack:()=>set({modal:null,redist:null}),
-   showCov,covV,covGo:()=>this.covOk(false),covDebt:()=>this.covOk(true),covCancel:()=>set({modal:'lconf',covPend:null,covVal:{}}),
+   showCov,covV,covGo:()=>this.covOk(false),covDebt:()=>this.covOk(true),covCancel:()=>set({modal:'lconf',covPend:null,covVal:{},covSel:{}}),
    showPdef,pdefTxt:'Seu orçamento supera sua renda mensal em '+brl(Math.max(0,over))+'.',pdefSub:'Os valores mensais das categorias somam '+brl(allocN)+' e sua renda mensal considerada é '+brl(rd)+'. O orçamento não pode passar da renda: reduza as categorias no Padrão (ou corrija as receitas, se estiverem erradas). Até lá, só Lançar, Padrão e Receitas ficam disponíveis.',
    pdefFix:()=>set({pg:'padrao'}),pdefOk:()=>set({pg:'rd'}),
    showAlert,alertOk:()=>set({alertOn:false}),alertSaldo:()=>set({alertOn:false,pg:'saldo'}),

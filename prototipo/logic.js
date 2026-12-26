@@ -82,7 +82,7 @@ function cardSt(S,cd){const m={};
  if(carry&&!list.some(x=>x.st==='aberta'))Fp+=carry;
  return {m,Fa,Fp,list}}
 
-// ----- ocorrências de receitas (uma por mês por receita mensal; uma por ano por receita extra) -----
+// ----- ocorrências de receitas (uma por mês por receita mensal; uma por ano por receita anual) -----
 const xDest=e=>sumBy(Object.keys(e.dest),k=>e.dest[k]||0);
 function incOcc(S){const out=[],M=M0(S);
  S.fontes.forEach(f=>{if(f.act===false)return;for(let L=f.L0;L<=M+1;L++){const key='f:'+f.id+':'+L,dt=occ(S,L,f.dia);
@@ -92,6 +92,10 @@ function incOcc(S){const out=[],M=M0(S);
    if(has(S,'rec:'+key)||S.skip[key])continue;if(dt<S.since&&!S.snz[key])continue;const exp=S.snz[key]||dt;if(mOf(S,exp)>M)continue;
    out.push({key,k:'e',x:e,Y,L:mOf(S,dt),dt,exp,v:e.v,net:e.v-xDest(e),ask:true})}});
  return out}
+// lembretes mensais de pagamento: um por categoria com lembrete ligado, no mês do Real (a partir do dia em que foi ligado)
+const lembDue=S=>{const M=M0(S);return S.cats.filter(c=>c.lemb&&c.lemb.on).map(c=>({c,L:M,dt:occ(S,M,c.lemb.dia)}))
+ .filter(o=>{const k=o.c.id+':'+M,sn=S.lsn&&S.lsn[k];return o.dt<=S.today&&o.dt>=(o.c.lemb.desde||'')&&!(S.lpg&&S.lpg[k])&&!(sn&&(sn==='ok'||sn>S.today))})
+ .sort((a,b)=>a.dt.localeCompare(b.dt))};
 const pendAsk=S=>incOcc(S).filter(o=>o.ask&&o.exp<=S.today).sort((a,b)=>a.exp.localeCompare(b.exp));
 const aguard=S=>{const M=M0(S);return incOcc(S).filter(o=>mOf(S,o.exp)===M)};
 
@@ -159,7 +163,7 @@ function alertSt(S,DA){const CV=cover(S,DA),M=M0(S),ag=aguard(S),wait=S.today<ad
  const agV=sumBy(ag,o=>o.net);
  if(wait)return {show:!ag.length&&CV.pct<lim,wait:true,ag,agV,CV,pctW:CV.pct};
  const pctW=CV.P>0?(CV.folga+agV)/CV.P*100:100;return {show:pctW<lim,wait:false,ag,agV,CV,pctW}}
-// renda considerada no orçamento: receitas mensais + (receitas extras − parte já destinada) ÷ 12
+// renda considerada no orçamento: receitas mensais + (receitas anuais − parte já destinada) ÷ 12
 const renda=S=>sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+Math.round(sumBy(S.extras,e=>e.v-xDest(e))/12);
 
 // ----- layout de gêneros -----
