@@ -184,7 +184,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
       <sc-if value="{{g.open}}" hint-placeholder-val="{{ false }}">
        <sc-for list="{{g.cats}}" as="c" hint-placeholder-count="3">
         <div class="gr" data-k="{{c.key}}" style="grid-template-columns: {{tPlano}}; padding: 0 12px 0 22px; border-bottom: 1px solid #141c26; border-top: 2px solid {{c.ov}}; font-size: 13.5px">
-         <span style="display: flex; align-items: center"><button class="grip" aria-label="Segurar e arrastar para reordenar" onPointerDown="{{c.grab}}">GRIP</button><span class="el" style="color: #cfd7e2">{{c.n}}</span></span>
+         <span style="display: flex; align-items: center"><button class="grip" aria-label="Segurar e arrastar para reordenar" onPointerDown="{{c.grab}}">GRIP</button><sc-if value="{{c.lb}}" hint-placeholder-val="{{ false }}"><button class="dot {{c.lbOn}}" style="margin: 0 7px 0 2px" aria-label="{{c.lbT}}" onClick="{{c.lbTog}}"></button></sc-if><span class="el" style="color: #cfd7e2">{{c.n}}</span></span>
          <span class="num" style="text-align: right; color: #22d3ee">{{c.D}}</span>
          <sc-if value="{{c.adj}}" hint-placeholder-val="{{ false }}"><span class="num bl" style="text-align: right; font-weight: 700">{{c.R}}</span></sc-if><sc-if value="{{c.ok}}" hint-placeholder-val="{{ true }}"><span class="num" style="text-align: right; color: #39ff14">{{c.R}}</span></sc-if>
          <span class="num" style="text-align: right; color: #c7cdd6">{{c.P}}</span>
@@ -194,7 +194,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
      </sc-if>
      <sc-if value="{{g.isC}}" hint-placeholder-val="{{ false }}">
       <div class="gr" data-k="{{g.key}}" style="grid-template-columns: {{tPlano}}; padding: 4px 12px 4px 0; border-bottom: 1px solid #1e2935; border-top: 2px solid {{g.c.ov}}">
-       <span style="display: flex; align-items: center"><button class="grip" aria-label="Segurar e arrastar para reordenar" onPointerDown="{{g.c.grab}}">GRIP</button><span class="el" style="font-weight: 600; padding-left: 19px">{{g.c.n}}</span></span>
+       <span style="display: flex; align-items: center"><button class="grip" aria-label="Segurar e arrastar para reordenar" onPointerDown="{{g.c.grab}}">GRIP</button><sc-if value="{{g.c.lb}}" hint-placeholder-val="{{ false }}"><button class="dot {{g.c.lbOn}}" style="margin: 0 7px 0 19px" aria-label="{{g.c.lbT}}" onClick="{{g.c.lbTog}}"></button></sc-if><span class="el" style="font-weight: 600; padding-left: {{g.c.lbPad}}">{{g.c.n}}</span></span>
        <span class="num" style="text-align: right; color: #22d3ee">{{g.c.D}}</span>
        <sc-if value="{{g.c.adj}}" hint-placeholder-val="{{ false }}"><span class="num bl" style="text-align: right; font-weight: 700">{{g.c.R}}</span></sc-if><sc-if value="{{g.c.ok}}" hint-placeholder-val="{{ true }}"><span class="num" style="text-align: right; color: #39ff14">{{g.c.R}}</span></sc-if>
        <span class="num" style="text-align: right; color: #c7cdd6">{{g.c.P}}</span>
@@ -229,11 +229,11 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
      <div class="card" style="display: flex; align-items: center; gap: 4px">
       <button style="flex: 1; text-align: left" onClick="{{e.open}}"><b>{{e.n}}</b> <span style="font-size: 11px; color: {{e.stc}}">● {{e.st}}</span><div class="mut">{{e.meta}}</div><div style="font-size: 11.5px; color: #3ee0d0">{{e.dist}} ›</div></button>
       <b class="num br" style="font-size: 15px">{{e.v}}</b>
-      <button class="ib" aria-label="Editar receita extra" onClick="{{e.edit}}">PENCIL</button>
-      <button class="ib" aria-label="Excluir receita extra" onClick="{{e.del}}">XICON</button>
+      <button class="ib" aria-label="Editar receita anual" onClick="{{e.edit}}">PENCIL</button>
+      <button class="ib" aria-label="Excluir receita anual" onClick="{{e.del}}">XICON</button>
      </div>
     </sc-for>
-    <button class="b2" style="width: 100%; margin-top: 12px; color: #3ee0d0" onClick="{{newExtra}}">+ Nova receita extra</button>
+    <button class="b2" style="width: 100%; margin-top: 12px; color: #3ee0d0" onClick="{{newExtra}}">+ Nova receita anual</button>
    </sc-if>
 
    <!-- DISTRIBUIR EXTRA -->
@@ -259,7 +259,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
      <div class="card" style="display: flex; gap: 4px; align-items: flex-start"><div style="flex: 1"><b>{{x.d}}</b> <span class="mut">· {{x.c}}</span><div class="num br" style="font-size: 16px">{{x.v}}</div><div class="mut">{{x.pp}} · compra {{x.dt}} · <span style="color: {{x.fc}}">{{x.f}}</span></div><div style="font-size: 11.5px; color: #f5b942">{{x.ini}}</div><button class="b2" style="height: 34px; margin-top: 8px; color: #3ee0d0" onClick="{{x.real}}">Realizar</button></div>
      <button class="ib" aria-label="Editar" onClick="{{x.edit}}">PENCIL</button><button class="ib" aria-label="Excluir" onClick="{{x.del}}">XICON</button></div>
     </sc-for>
-    <button class="b2" style="width: 100%; margin-top: 12px; color: #3ee0d0" onClick="{{newIa}}">+ Registrar despesa anual</button>
+    <button class="b2" style="width: 100%; margin-top: 12px; color: #3ee0d0" onClick="{{newIa}}">+ Nova despesa anual</button>
    </sc-if>
 
    <!-- PARC -->
@@ -475,7 +475,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
       </div>
      </sc-if>
     </sc-for>
-    <p class="mut" style="margin-top: 12px">Com cofrinho: reserva atual + sobra do mês + valores mensais futuros − programados − parcelas − gastos planejados e despesas anuais + receitas extras destinadas. Sem cofrinho: o disponível do mês é considerado todo gasto e a reserva só diminui se parcelas, programados ou planejados passarem do valor mensal.</p>
+    <p class="mut" style="margin-top: 12px">Com cofrinho: reserva atual + sobra do mês + valores mensais futuros − programados − parcelas − gastos planejados e despesas anuais + receitas anuais destinadas. Sem cofrinho: o disponível do mês é considerado todo gasto e a reserva só diminui se parcelas, programados ou planejados passarem do valor mensal.</p>
    </sc-if>
 
    <!-- GASTOS PLANEJADOS -->
@@ -519,7 +519,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
         <div data-k="{{c.key}}" style="display: flex; align-items: center; gap: 1px; padding-left: 10px; border-bottom: 1px solid #161f2a; border-top: 2px solid {{c.ov}}">
          <button class="ib" style="width: 26px; height: 30px" aria-label="Tirar do gênero" onClick="{{c.out}}"><svg viewBox="0 0 24 24"><path d="M6 12h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg></button>
          <button class="grip" aria-label="Segurar e arrastar para reordenar" onPointerDown="{{c.grab}}">GRIP</button>
-         <span class="el" style="flex: 1; font-size: 13.5px">{{c.n}}</span>
+         <span class="el" style="flex: 1; font-size: 13.5px">{{c.n}}</span><sc-if value="{{c.lb}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: #f5b942; margin-right: 4px; flex: none"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg>{{c.lbDia}}</span></sc-if>
          <span class="num" style="font-size: 13px; color: #c7cdd6">{{c.P}}</span><span class="num" style="font-size: 12px; color: #39ff1499; margin: 0 2px 0 4px">{{c.Rs}}</span>
          <button class="ib" style="width: 30px" aria-label="{{c.pigT}}" onClick="{{c.tog}}"><svg viewBox="0 0 24 24"><path d="PIGPATH" fill="none" stroke="{{c.pig}}" stroke-width="1.9" stroke-linejoin="round"></path></svg></button>
          <button class="ib" style="width: 28px" aria-label="Editar categoria" onClick="{{c.edit}}">PENCIL</button>
@@ -531,7 +531,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
      <sc-if value="{{g.isC}}" hint-placeholder-val="{{ false }}">
       <div data-k="{{g.key}}" style="display: flex; align-items: center; gap: 1px; border-bottom: 1px solid #161f2a; border-top: 2px solid {{g.c.ov}}; margin-top: 2px">
        <button class="grip" aria-label="Segurar e arrastar para reordenar" onPointerDown="{{g.c.grab}}">GRIP</button>
-       <span class="el" style="flex: 1; font-size: 13.5px; font-weight: 600; padding-left: 4px">{{g.c.n}}</span>
+       <span class="el" style="flex: 1; font-size: 13.5px; font-weight: 600; padding-left: 4px">{{g.c.n}}</span><sc-if value="{{g.c.lb}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: #f5b942; margin-right: 4px; flex: none"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg>{{g.c.lbDia}}</span></sc-if>
        <span class="num" style="font-size: 13px; color: #c7cdd6">{{g.c.P}}</span><span class="num" style="font-size: 12px; color: #39ff1499; margin: 0 2px 0 4px">{{g.c.Rs}}</span>
        <button class="ib" style="width: 30px" aria-label="{{g.c.pigT}}" onClick="{{g.c.tog}}"><svg viewBox="0 0 24 24"><path d="PIGPATH" fill="none" stroke="{{g.c.pig}}" stroke-width="1.9" stroke-linejoin="round"></path></svg></button>
        <button class="ib" style="width: 28px" aria-label="Editar categoria" onClick="{{g.c.edit}}">PENCIL</button>
@@ -765,7 +765,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
   <!-- menu inferior somente da página atual -->
   <sc-if value="{{hasRow}}" hint-placeholder-val="{{ true }}">
    <div style="border-top: 1px solid #161f2a; background: #05080c"><div class="wrap" style="display: flex; gap: 6px; padding-top: 7px; padding-bottom: 7px">
-    <sc-for list="{{row}}" as="b" hint-placeholder-count="4"><button style="flex: 1; min-height: 38px; border-radius: 10px; border: 1px solid #243142; color: #cfd7e2; font-size: 12.5px; font-weight: 600; line-height: 1.15; padding: 2px 4px" onClick="{{b.go}}">{{b.l}}</button></sc-for>
+    <sc-for list="{{row}}" as="b" hint-placeholder-count="4"><button style="flex: {{b.fx}}; min-height: 38px; border-radius: 10px; border: 1px solid #243142; color: #cfd7e2; font-size: 12.5px; font-weight: 600; line-height: 1.15; padding: 2px 4px" aria-label="{{b.aria}}" title="{{b.aria}}" onClick="{{b.go}}"><sc-if value="{{b.tx}}" hint-placeholder-val="{{ true }}">{{b.l}}</sc-if><sc-if value="{{b.ic}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="22" height="22" style="display: block; margin: 0 auto; color: #3ee0d0" aria-hidden="true"><path d="M6 6l6 6-6 6M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if></button></sc-for>
    </div></div>
   </sc-if>
   <nav class="bnav" style="display: flex; border-top: 1px solid #243142; background: #0a0f15">
@@ -780,6 +780,18 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
  <div style="position: absolute; top: 58px; right: 16px; z-index: 10; padding: 8px 12px; border-radius: 12px; background: #0f151df2; border: 1px solid {{faltaCol}}; text-align: right; min-width: 128px">
   <div class="mut" style="font-size: 10.5px">{{faltaL}}</div><b class="num br" style="font-size: 17px; color: {{faltaCol}}">{{falta}}</b><div style="font-size: 10px; color: #6b7a8e">renda {{fonteTot}}</div><sc-if value="{{faltaNeg}}" hint-placeholder-val="{{ false }}"><div style="font-size: 10.5px; color: #ff5a5a; max-width: 150px">{{faltaMsg}}</div></sc-if>
  </div>
+</sc-if>
+
+<!-- pop-up de lembrete de pagamento -->
+<sc-if value="{{showLem}}" hint-placeholder-val="{{ false }}">
+ <div class="ov"><div class="sh">
+  <div class="mut">{{lem.kind}}</div>
+  <p class="cq" style="margin: 8px 0 0">{{lem.quando}} <b>{{lem.n}}</b>.</p>
+  <div class="yn"><button class="y" onClick="{{lemPago}}">Já paguei</button><button style="background: #161f2b; border: 1px solid #243142" onClick="{{lemAmanha}}">Lembrar amanhã</button></div>
+  <button class="b2" style="width: 100%; margin-top: 8px" onClick="{{lemOk}}">OK</button>
+  <p style="font-size: 11.5px; color: #5f6d80; margin: 10px 0 0">“Já paguei” marca a bolinha da categoria neste mês, no Plano $. Para descontar o valor do disponível, registre o gasto em Lançar. “OK” fecha sem lembrar de novo neste mês. Dá para mudar o dia ou desligar o lembrete em Padrão, no lápis da categoria.</p>
+  <sc-if value="{{lem.mais}}" hint-placeholder-val="{{ false }}"><p class="mut" style="margin: 6px 0 0">{{lem.mais}}</p></sc-if>
+ </div></div>
 </sc-if>
 
 <!-- pop-up de recebimento -->
@@ -881,8 +893,10 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
    <div class="card">
     <div style="display: flex; justify-content: space-between; gap: 8px"><b>{{x.n}}</b><span class="num" style="font-size: 12.5px">déficit {{x.need}} · falta <b style="color: {{x.fcol}}">{{x.falta}}</b></span></div>
     <div style="display: flex; gap: 6px; margin: 8px 0 4px"><button class="b2" style="flex: 1; height: 34px; font-size: 12.5px; color: #3ee0d0" onClick="{{x.maior}}">Da maior reserva</button><button class="b2" style="flex: 1; height: 34px; font-size: 12.5px; color: #3ee0d0" onClick="{{x.prop}}">Proporcional</button></div>
+    <button class="b2" style="width: 100%; height: 34px; font-size: 12.5px; color: #3ee0d0; margin-bottom: 2px" disabled="{{x.semSel}}" onClick="{{x.sel}}">{{x.selL}}</button>
+    <p style="font-size: 11px; color: #5f6d80; margin: 2px 0 4px">Para usar só algumas reservas, marque as bolinhas delas e toque acima: o valor sai só das marcadas, na proporção do que cada uma tem.</p>
     <sc-for list="{{x.rows}}" as="r" hint-placeholder-count="4">
-     <div class="rw"><span style="flex: 1"><span class="el" style="display: block; font-size: 13px">{{r.n}}</span><span class="mut" style="font-size: 11px">{{r.avail}}</span></span><input class="in num" inputMode="decimal" placeholder="0" aria-label="Valor desta fonte" style="width: 100px; height: 36px; text-align: right; border-color: {{r.bc}}" value="{{r.val}}" onChange="{{r.ch}}"></div>
+     <div class="rw"><button class="dot {{r.mc}}" style="margin-right: 8px" aria-label="{{r.mT}}" onClick="{{r.marca}}"></button><span style="flex: 1"><span class="el" style="display: block; font-size: 13px">{{r.n}}</span><span class="mut" style="font-size: 11px">{{r.avail}}</span></span><input class="in num" inputMode="decimal" placeholder="0" aria-label="Valor desta fonte" style="width: 100px; height: 36px; text-align: right; border-color: {{r.bc}}" value="{{r.val}}" onChange="{{r.ch}}"></div>
      <sc-if value="{{r.hasW}}" hint-placeholder-val="{{ false }}"><div class="cw" style="margin-top: 2px">{{r.warn}}</div></sc-if>
     </sc-for>
    </div>
@@ -909,10 +923,10 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
  </div></div>
 </sc-if>
 
-<!-- receita extra menor que o distribuído -->
+<!-- receita anual menor que o distribuído -->
 <sc-if value="{{mRedist}}" hint-placeholder-val="{{ false }}">
  <div class="ov"><div class="sh">
-  <b class="br" style="font-size: 18px">Redistribua a receita extra</b>
+  <b class="br" style="font-size: 18px">Redistribua a receita anual</b>
   <p style="margin: 6px 0 0; color: #cfd7e2">Você recebeu <b>{{redist.v}}</b>, menos do que já estava distribuído. Ajuste quanto vai para cada reserva (já preenchido de forma proporcional).</p>
   <sc-for list="{{redist.rows}}" as="r" hint-placeholder-count="3"><div class="rw"><span class="el" style="flex: 1">{{r.n}}</span><input class="in num" inputMode="decimal" style="width: 110px; height: 38px; text-align: right" value="{{r.val}}" onChange="{{r.ch}}"></div></sc-for>
   <div style="display: flex; justify-content: space-between; margin-top: 8px"><span class="mut">Resta distribuir</span><b class="num">{{redist.rest}}</b></div>

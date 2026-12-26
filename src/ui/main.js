@@ -1,4 +1,5 @@
 // Ponto de entrada do app: login, família e telas aprovadas ligadas ao banco.
+import { ligarVoltar } from './voltar.js';
 import { Component as PreactComponent, Fragment, h, render } from 'preact';
 import { makeCore } from '../core/real-core.cjs';
 import { renderTemplate } from './render.js';
@@ -66,6 +67,7 @@ class RealApp extends core.Component {
     window.addEventListener('beforeunload', this._unload);
     this._inst = () => this.forceUpdate();
     window.addEventListener('real-instalar', this._inst);
+    this._voltar = ligarVoltar(() => this.voltar());
     rpc(sb, 'log_access').catch(() => {});
     this.carregarPlat();
     this.carregarIpca();
@@ -85,6 +87,7 @@ class RealApp extends core.Component {
     document.removeEventListener('visibilitychange', this._vis);
     window.removeEventListener('beforeunload', this._unload);
     window.removeEventListener('real-instalar', this._inst);
+    if (this._voltar) this._voltar();
   }
 
   // mudanças feitas pelo próprio app (data de hoje, eventos automáticos, recarga): não são do usuário

@@ -119,27 +119,27 @@ try {
 
   // 5. abas do Plano $
   await toca(botao('Plano $'));
-  await leg(etapa('Receitas, parcelas e programados'), 'Embaixo do Plano $ ficam as abas: Receitas & Despesas, Parc (parcelamentos), Prog (gastos programados) e Mais.');
+  await leg(etapa('Receitas, parcelas e programados'), 'Embaixo do Plano $ ficam as abas: Receitas & Despesas, Parcelas, Programados e o botão » (mais opções).');
   await toca(botao('Receitas & Despesas'), 1200);
-  await leg('Receitas & Despesas', 'Aqui ficam o salário e as outras receitas do mês, as receitas extras e as despesas anuais, como IPVA e IPTU.');
-  await toca(botao('Plano $')); await toca(botao('Parc'), 1200);
-  await leg('Parcelamentos', 'Em Parc você vê cada compra parcelada, o valor da parcela e quando ela termina.');
-  await toca(botao('Plano $')); await toca(botao('Prog'), 1200);
-  await leg('Programados', 'Em Prog ficam as contas de todo mês, como aluguel e internet. O Real lança cada uma no dia certo.');
+  await leg('Receitas & Despesas', 'Aqui ficam o salário e as outras receitas do mês, as receitas anuais e as despesas anuais, como IPVA e IPTU.');
+  await toca(botao('Plano $')); await toca(botao('Parcelas'), 1200);
+  await leg('Parcelamentos', 'Em Parcelas você vê cada compra parcelada, o valor da parcela e quando ela termina.');
+  await toca(botao('Plano $')); await toca(botao('Programados'), 1200);
+  await leg('Programados', 'Em Programados ficam as contas de todo mês, como aluguel e internet. O Real lança cada uma no dia certo.');
 
   // 6. Mais
-  await toca(botao('Plano $')); await toca(botao('Mais'), 1000);
-  await leg(etapa('Mais'), 'Em Mais ficam os gráficos dos seus gastos, a reserva, o cenário futuro e a análise de gastos com a inflação.');
+  await toca(botao('Plano $')); await toca(botao('Mais: Reserva, Futuro e Análise de gastos'), 1000);
+  await leg(etapa('Mais opções'), 'No botão » ficam os gráficos dos seus gastos, a reserva, o cenário futuro e a análise de gastos com a inflação.');
   await toca(botao('Reserva'), 1200);
   await leg('Reserva', 'Reserva mostra quanto está guardado em cada grupo: a sobra do mês vira reserva para os meses seguintes.');
-  await toca(botao('Plano $')); await toca(botao('Mais')); await toca(botao('Futuro'), 1200);
+  await toca(botao('Plano $')); await toca(botao('Mais: Reserva, Futuro e Análise de gastos')); await toca(botao('Futuro'), 1200);
   await leg('Cenário futuro', 'O Cenário futuro mostra quanto você terá guardado lá na frente, se continuar no mesmo ritmo.');
-  await toca(botao('Plano $')); await toca(botao('Mais')); await toca(botao('Análise de gastos'), 1200);
+  await toca(botao('Plano $')); await toca(botao('Mais: Reserva, Futuro e Análise de gastos')); await toca(botao('Análise de gastos'), 1200);
   await leg('Análise de gastos', 'A Análise de gastos compara os seus gastos com a inflação oficial (IPCA do IBGE), atualizada todo dia.');
 
   // 7. Padrão
   await toca(botao('Padrão'), 1000);
-  await leg(etapa('Padrão'), 'Padrão é o seu orçamento de todo mês: as categorias e o valor de cada uma. Use “+ Categoria” para criar novas.');
+  await leg(etapa('Padrão'), 'Padrão é o seu orçamento de todo mês: as categorias e o valor de cada uma. Use “+ Categoria” para criar novas; no lápis, dá para ligar um lembrete mensal de pagamento.');
   await leg('Padrão', 'O cofrinho verde indica que a sobra da categoria vira reserva. Mudanças valem a partir da próxima virada do mês.');
 
   // 8. Saldo
