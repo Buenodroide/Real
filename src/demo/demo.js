@@ -12,7 +12,7 @@ class Tela extends PreactComponent {
 const core = makeCore(Tela);
 
 class Demo extends core.Component {
-  componentDidMount() { if (super.componentDidMount) super.componentDidMount(); this._voltar = ligarVoltar(() => this.voltar()); }
+  componentDidMount() { if (super.componentDidMount) super.componentDidMount(); this._voltar = ligarVoltar(() => this.voltar()); window.__demo = this; }
   renderVals() {
     const v = super.renderVals();
     v.vozTit = 'Fale o valor'; v.vozTxt = ''; v.vozBtn = 'Aguardando…'; v.vozOk = () => {};

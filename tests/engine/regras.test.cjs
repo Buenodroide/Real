@@ -126,9 +126,9 @@ let c=mk();
  const Pacc=sumBy(L.filter(e=>e.t==='vir'),e=>e.v)+sumBy(L.filter(e=>e.t==='vir'),e=>0);
  const virP=sumBy(S.cats,x=>0);
  const lhs=sumBy(S.cats,x=>DA[x.id].R+DA[x.id].D-Math.max(0,DA[x.id].P-DA[x.id].sp));
- const rhs=sumBy(L.filter(e=>e.t==='rini'),e=>e.v)+sumBy(L.filter(e=>e.t==='xr'),e=>e.v)+sumBy(L.filter(e=>e.t==='tr'&&e.from==='free'),e=>e.v)+sumBy(L.filter(e=>e.t==='vir'),e=>e.v)+sumBy(L.filter(e=>(e.t==='buy'&&e.fromR)),e=>-e.v)+sumBy(L.filter(e=>e.t==='est'&&e.toR),e=>e.v)+sumBy(S.cats,x=>Math.min(0,DA[x.id].P-DA[x.id].sp));
+ const rhs=sumBy(L.filter(e=>e.t==='rini'),e=>e.v)+sumBy(L.filter(e=>e.t==='xr'&&!e.toD),e=>e.v)+sumBy(L.filter(e=>e.t==='tr'&&e.from==='free'),e=>e.v)+sumBy(L.filter(e=>e.t==='vir'),e=>e.v)+sumBy(L.filter(e=>(e.t==='buy'&&e.fromR)),e=>-e.v)+sumBy(L.filter(e=>e.t==='est'&&e.toR),e=>e.v)+sumBy(S.cats,x=>Math.min(0,DA[x.id].P-DA[x.id].sp));
  ok('20a. 460 dias simulados ('+ev.buy+' compras, '+ev.est+' estornos, '+ev.prev+' do mês anterior, '+ev.parc+' parceladas, '+ev.rec+' recebimentos, '+ev.cov+' coberturas automáticas, '+(ev.free||0)+' lançamentos cobertos com dinheiro livre, '+ev.debt+' dívidas reais, '+ev.vir+' viradas): a folga só caiu quando a cobertura usou dinheiro livre (e exatamente nesse valor), nenhuma identificação repetida, sincronização sempre idempotente, cartão sempre fechando',bad.length===0,bad.slice(0,4).join(' | '));
- ok('20b. Conservação das reservas: soma das reservas = iniciais + extras destinados + coberturas com dinheiro livre + sobras das viradas − compras de meses anteriores + estornos para a reserva',lhs===rhs,B(lhs)+' = '+B(rhs));
+ ok('20b. Conservação das reservas: soma das reservas = iniciais + receitas anuais destinadas à reserva (porquinho ligado; sem porquinho entram no disponível e chegam pela virada) + coberturas com dinheiro livre + sobras das viradas − compras de meses anteriores + estornos para a reserva',lhs===rhs,B(lhs)+' = '+B(rhs));
  // cada gasto (compra) existe uma única vez em exatamente um mês e uma forma
  const buys=L.filter(e=>e.t==='buy');ok('20c. Cada compra pesa uma vez na categoria (num único mês) e uma vez no dinheiro (banco OU fatura)',buys.every(e=>(!!e.b)!==(!!e.card)||(!e.b&&!e.card&&e.ts===0)),buys.length+' compras')}
 
@@ -376,4 +376,21 @@ let c=mk();
  const a=m2.val(x.c,marc[0]),b=m2.val(x.c,marc[1]),ra=m.DA[marc[0]].R,rb=m.DA[marc[1]].R,prop=Math.abs(a*rb-b*ra)<=Math.max(ra,rb);
  ok('34b. Só as marcadas cedem, na proporção do que cada uma tem, e o total cobre o déficit',so&&tot===x.need&&prop,B(a)+' + '+B(b)+' = '+B(tot));
  c.covOk(false);ok('34c. A cobertura grava as transferências e salva o lançamento',c.state.modal===null&&deficits(c.state).length===0&&!Object.keys(c.state.covSel||{}).length)}
+// ===== 35. Porcentagem da renda e destino das receitas anuais =====
+{const c=mk();c.state.rec=false;coverAll(c);const cat=c.state.cats.find(x=>x.vn>0&&!x.pct),M=M0(c.state);
+ c.editCat(cat);Object.assign(c.state.form.data,{modo:'pct',pct:'10'});c.save(false);const x=()=>catBy(c.state,cat.id),esp=esperadoMes(c.state,M);
+ ok('35a. Categoria em porcentagem: planejado = % das receitas esperadas do mês; o mês atual continua com o valor anterior',x().pct===10&&x().vn===Math.round(esp*0.1)&&x().pctL0===M+1);
+ c.editCat(x());Object.assign(c.state.form.data,{pct:'150'});c.save(false);const err=c.state.form&&c.state.form.err;c.state.modal=null;c.state.form=null;
+ ok('35b. Porcentagem fora de 0,01% a 100% é recusada',/porcentagem/.test(err||''));
+ let n=0;while(M0(c.state)===M&&n<40){c.advance(1);n++}const M2=M0(c.state),r0=recebidoMes(c.state,M2);
+ ok('35c. Na virada, o valor real do mês é a % do que já entrou (começa em zero se nada entrou)',x().v===Math.round(r0*0.1),'recebido '+B(r0)+' → '+B(x().v));
+ for(let i=0;i<12;i++){c.advance(1);c.state.rec=true;let g=0;while(pendAsk(c.state)[0]&&g++<6){c.state.recMode='q';c.recAns('sim');if(c.state.modal==='redist')c.state.modal=null}coverAll(c)}
+ const r1=recebidoMes(c.state,M0(c.state));
+ ok('35d. A cada recebimento (confirmado ou automático) o valor real cresce: % do que entrou no mês',r1>0&&x().v===Math.round(r1*0.1)&&der(c.state)[cat.id].P===x().v,'recebido '+B(r1)+' → '+B(x().v))}
+{const c=mk();c.state.rec=false;coverAll(c);const e=c.state.extras.find(q=>Object.keys(q.dest).length>=1),cs=Object.keys(e.dest).filter(k=>catBy(c.state,k));
+ const auto=catBy(c.state,cs[0]);c.up(s=>{catBy(s,cs[0]).auto=true;if(cs[1])catBy(s,cs[1]).auto=false;else{const o=s.cats.find(q=>q.id!==cs[0]&&q.vn>0);s.extras.find(q=>q.id===e.id).dest[o.id]=10000;catBy(s,o.id).auto=false}});
+ const E=c.state.extras.find(q=>q.id===e.id),ks=Object.keys(E.dest),off=ks.find(k=>!catBy(c.state,k).auto),on=ks.find(k=>catBy(c.state,k).auto);
+ const p={key:'e:'+E.id+':teste',k:'e',x:E,v:E.v};const D0=der(c.state),Ron=D0[on].R,Doff=D0[off].D+0,spOff=D0[off].sp;
+ c.up(s=>c.applyRec(s,p,'sim',E.v,null,false));const D1=der(c.state);
+ ok('35e. Receita anual confirmada: com porquinho vai para a reserva; sem porquinho entra no disponível do mês',D1[on].R===Ron+E.dest[on]&&D1[off].sp===spOff-E.dest[off],'reserva +'+B(D1[on].R-Ron)+' · disponível +'+B(spOff-D1[off].sp))}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;

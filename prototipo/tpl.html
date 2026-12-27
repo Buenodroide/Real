@@ -187,7 +187,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
          <span style="display: flex; align-items: center"><button class="grip" aria-label="Segurar e arrastar para reordenar" onPointerDown="{{c.grab}}">GRIP</button><sc-if value="{{c.lb}}" hint-placeholder-val="{{ false }}"><button class="dot {{c.lbOn}}" style="margin: 0 7px 0 2px" aria-label="{{c.lbT}}" onClick="{{c.lbTog}}"></button></sc-if><span class="el" style="color: #cfd7e2">{{c.n}}</span></span>
          <span class="num" style="text-align: right; color: #22d3ee">{{c.D}}</span>
          <sc-if value="{{c.adj}}" hint-placeholder-val="{{ false }}"><span class="num bl" style="text-align: right; font-weight: 700">{{c.R}}</span></sc-if><sc-if value="{{c.ok}}" hint-placeholder-val="{{ true }}"><span class="num" style="text-align: right; color: #39ff14">{{c.R}}</span></sc-if>
-         <span class="num" style="text-align: right; color: #c7cdd6">{{c.P}}</span>
+         <span class="num" style="text-align: right; color: #c7cdd6">{{c.Pm}}</span>
         </div>
        </sc-for>
       </sc-if>
@@ -197,7 +197,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
        <span style="display: flex; align-items: center"><button class="grip" aria-label="Segurar e arrastar para reordenar" onPointerDown="{{g.c.grab}}">GRIP</button><sc-if value="{{g.c.lb}}" hint-placeholder-val="{{ false }}"><button class="dot {{g.c.lbOn}}" style="margin: 0 7px 0 19px" aria-label="{{g.c.lbT}}" onClick="{{g.c.lbTog}}"></button></sc-if><span class="el" style="font-weight: 600; padding-left: {{g.c.lbPad}}">{{g.c.n}}</span></span>
        <span class="num" style="text-align: right; color: #22d3ee">{{g.c.D}}</span>
        <sc-if value="{{g.c.adj}}" hint-placeholder-val="{{ false }}"><span class="num bl" style="text-align: right; font-weight: 700">{{g.c.R}}</span></sc-if><sc-if value="{{g.c.ok}}" hint-placeholder-val="{{ true }}"><span class="num" style="text-align: right; color: #39ff14">{{g.c.R}}</span></sc-if>
-       <span class="num" style="text-align: right; color: #c7cdd6">{{g.c.P}}</span>
+       <span class="num" style="text-align: right; color: #c7cdd6">{{g.c.Pm}}</span>
       </div>
      </sc-if>
     </sc-for>
@@ -240,7 +240,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
    <sc-if value="{{pX}}" hint-placeholder-val="{{ false }}">
     <div style="position: sticky; top: 0; z-index: 3; display: flex; justify-content: flex-end; pointer-events: none; margin-top: -40px"><div style="pointer-events: auto; padding: 8px 12px; border-radius: 12px; background: #0f151dee; border: 1px solid {{xCol}}; text-align: right"><div class="mut" style="font-size: 10.5px">Resta distribuir</div><b class="num br" style="color: {{xCol}}; font-size: 17px">{{xRest}}</b></div></div>
     <div style="padding-right: 150px"><b style="font-size: 16px">{{xN}}</b><div class="num br" style="font-size: 20px">{{xV}}</div><div class="mut">{{xDate}}</div></div>
-    <p class="mut" style="margin: 14px 0 0">Digite ao lado de cada categoria quanto desta receita vai para ela (entra na reserva).</p>
+    <p class="mut" style="margin: 14px 0 0">Digite ao lado de cada categoria quanto desta receita vai para ela. O valor só entra na categoria depois de confirmado o recebimento: com o porquinho (reserva automática) ligado no Padrão, vai para a reserva; desligado, entra no disponível do mês.</p>
     <sc-if value="{{xBad}}" hint-placeholder-val="{{ false }}"><div class="cw" style="color: #ff5a5a">A soma passa do valor da receita. Reduza antes de salvar.</div></sc-if>
     <sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
      <sc-if value="{{g.isG}}" hint-placeholder-val="{{ true }}">
@@ -520,7 +520,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
          <button class="ib" style="width: 26px; height: 30px" aria-label="Tirar do gênero" onClick="{{c.out}}"><svg viewBox="0 0 24 24"><path d="M6 12h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg></button>
          <button class="grip" aria-label="Segurar e arrastar para reordenar" onPointerDown="{{c.grab}}">GRIP</button>
          <span class="el" style="flex: 1; font-size: 13.5px">{{c.n}}</span><sc-if value="{{c.lb}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: #f5b942; margin-right: 4px; flex: none"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg>{{c.lbDia}}</span></sc-if>
-         <span class="num" style="font-size: 13px; color: #c7cdd6">{{c.P}}</span><span class="num" style="font-size: 12px; color: #39ff1499; margin: 0 2px 0 4px">{{c.Rs}}</span>
+         <sc-if value="{{c.hasPct}}" hint-placeholder-val="{{ false }}"><span class="num" style="font-size: 11px; color: #3ee0d0; margin-right: 4px; flex: none">{{c.pctL}}</span></sc-if><span class="num" style="font-size: 13px; color: #c7cdd6">{{c.P}}</span><span class="num" style="font-size: 12px; color: #39ff1499; margin: 0 2px 0 4px">{{c.Rs}}</span>
          <button class="ib" style="width: 30px" aria-label="{{c.pigT}}" onClick="{{c.tog}}"><svg viewBox="0 0 24 24"><path d="PIGPATH" fill="none" stroke="{{c.pig}}" stroke-width="1.9" stroke-linejoin="round"></path></svg></button>
          <button class="ib" style="width: 28px" aria-label="Editar categoria" onClick="{{c.edit}}">PENCIL</button>
          <button class="ib" style="width: 28px" aria-label="Excluir categoria" onClick="{{c.del}}">XICON</button>
@@ -532,7 +532,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
       <div data-k="{{g.key}}" style="display: flex; align-items: center; gap: 1px; border-bottom: 1px solid #161f2a; border-top: 2px solid {{g.c.ov}}; margin-top: 2px">
        <button class="grip" aria-label="Segurar e arrastar para reordenar" onPointerDown="{{g.c.grab}}">GRIP</button>
        <span class="el" style="flex: 1; font-size: 13.5px; font-weight: 600; padding-left: 4px">{{g.c.n}}</span><sc-if value="{{g.c.lb}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: #f5b942; margin-right: 4px; flex: none"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg>{{g.c.lbDia}}</span></sc-if>
-       <span class="num" style="font-size: 13px; color: #c7cdd6">{{g.c.P}}</span><span class="num" style="font-size: 12px; color: #39ff1499; margin: 0 2px 0 4px">{{g.c.Rs}}</span>
+       <sc-if value="{{g.c.hasPct}}" hint-placeholder-val="{{ false }}"><span class="num" style="font-size: 11px; color: #3ee0d0; margin-right: 4px; flex: none">{{g.c.pctL}}</span></sc-if><span class="num" style="font-size: 13px; color: #c7cdd6">{{g.c.P}}</span><span class="num" style="font-size: 12px; color: #39ff1499; margin: 0 2px 0 4px">{{g.c.Rs}}</span>
        <button class="ib" style="width: 30px" aria-label="{{g.c.pigT}}" onClick="{{g.c.tog}}"><svg viewBox="0 0 24 24"><path d="PIGPATH" fill="none" stroke="{{g.c.pig}}" stroke-width="1.9" stroke-linejoin="round"></path></svg></button>
        <button class="ib" style="width: 28px" aria-label="Editar categoria" onClick="{{g.c.edit}}">PENCIL</button>
        <button class="ib" style="width: 28px" aria-label="Excluir categoria" onClick="{{g.c.del}}">XICON</button>
@@ -927,7 +927,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
 <sc-if value="{{mRedist}}" hint-placeholder-val="{{ false }}">
  <div class="ov"><div class="sh">
   <b class="br" style="font-size: 18px">Redistribua a receita anual</b>
-  <p style="margin: 6px 0 0; color: #cfd7e2">Você recebeu <b>{{redist.v}}</b>, menos do que já estava distribuído. Ajuste quanto vai para cada reserva (já preenchido de forma proporcional).</p>
+  <p style="margin: 6px 0 0; color: #cfd7e2">Você recebeu <b>{{redist.v}}</b>, menos do que já estava distribuído. Ajuste quanto vai para cada categoria (já preenchido de forma proporcional).</p>
   <sc-for list="{{redist.rows}}" as="r" hint-placeholder-count="3"><div class="rw"><span class="el" style="flex: 1">{{r.n}}</span><input class="in num" inputMode="decimal" style="width: 110px; height: 38px; text-align: right" value="{{r.val}}" onChange="{{r.ch}}"></div></sc-for>
   <div style="display: flex; justify-content: space-between; margin-top: 8px"><span class="mut">Resta distribuir</span><b class="num">{{redist.rest}}</b></div>
   <div style="display: flex; gap: 8px; margin-top: 14px"><button class="b2" onClick="{{redistBack}}">Voltar</button><button class="go" style="flex: 1; height: 42px; margin: 0; font-size: 15px" disabled="{{redist.bad}}" onClick="{{redistOk}}">Confirmar</button></div>
@@ -957,6 +957,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
   <sc-for list="{{form.fields}}" as="f" hint-placeholder-count="4">
    <sc-if value="{{f.txt}}" hint-placeholder-val="{{ true }}"><label><span class="lbl2">{{f.l}}</span><input class="in" type="{{f.it}}" inputMode="{{f.im}}" value="{{f.val}}" onChange="{{f.ch}}"></label></sc-if>
    <sc-if value="{{f.sel}}" hint-placeholder-val="{{ false }}"><label><span class="lbl2">{{f.l}}</span><select class="in" value="{{f.val}}" onChange="{{f.ch}}"><sc-for list="{{f.o}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.n}}</option></sc-for></select></label></sc-if>
+   <sc-if value="{{f.calc}}" hint-placeholder-val="{{ false }}"><p style="margin: 6px 0 0; font-size: 12.5px; color: #3ee0d0">{{f.calcTxt}}</p></sc-if>
    <sc-if value="{{f.dot}}" hint-placeholder-val="{{ false }}"><button style="display: flex; align-items: center; gap: 9px; margin-top: 12px; font-size: 13.5px; text-align: left; min-height: 32px" onClick="{{f.tg}}"><span class="dot {{f.on}}"></span>{{f.l}}</button></sc-if>
   </sc-for>
   <sc-if value="{{form.hasNote}}" hint-placeholder-val="{{ false }}"><p class="mut" style="margin: 10px 0 0">{{form.note}}</p></sc-if>

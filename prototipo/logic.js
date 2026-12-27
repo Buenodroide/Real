@@ -58,7 +58,8 @@ function der(S,L){if(L==null)L=M0(S);const o={};S.cats.forEach(c=>{o[c.id]={P:c.
  S.led.forEach(e=>{const x=o[e.c];
   if(e.t==='buy'&&x){if(e.fromR)x.Rb-=e.v;else if(mOf(S,e.dt)===L)x.sp+=e.v}
   else if(e.t==='est'&&x){if(e.toR)x.Rb+=e.v;else if(mOf(S,e.dt)===L)x.sp-=e.v}
-  else if((e.t==='rini'||e.t==='vir'||e.t==='xr')&&x)x.Rb+=e.v;
+  else if(e.t==='xr'&&x){if(e.toD){if(mOf(S,e.dt)===L)x.sp-=e.v}else x.Rb+=e.v}
+  else if((e.t==='rini'||e.t==='vir')&&x)x.Rb+=e.v;
   else if(e.t==='tr'){if(o[e.to])o[e.to].Rb+=e.v;if(o[e.from])o[e.from].Rb-=e.v}});
  for(const id in o){const x=o[id],r=x.P-x.sp;x.D=Math.max(0,r);x.R=x.Rb+Math.min(0,r)}return o}
 function deficits(S,DA){DA=DA||der(S);return S.cats.map(c=>({c:c.id,need:-DA[c.id].R-(S.ack[c.id]||0)})).filter(x=>x.need>0)}
@@ -106,7 +107,7 @@ function gen(S,L){const end=S.today<wE(S,L)?S.today:wE(S,L),ok=dt=>dt>=S.since&&
  S.fontes.forEach(f=>{if(f.act===false||f.ask||L<f.L0)return;const key='f:'+f.id+':'+L;if(S.skip[key])return;const dt=S.snz[key]||occ(S,L,f.dia);if(ok(dt))put(S,{id:'rec:'+key,t:'rec',dt,b:f.b,v:f.v,d:f.n+' (automática)'})})}
 function payFats(S){allCards(S).forEach(cd=>{cardSt(S,cd).list.forEach(x=>{if(x.st==='fechada'&&x.due<=S.today&&x.due>=S.since)put(S,{id:'fat:'+cd.id+':'+x.K,t:'fat',dt:x.due,card:cd.id,K:x.K,b:cd.b,v:Math.max(0,x.tot),d:'Fatura '+cd.n+' fechada em '+ddmm(x.K)})})})}
 // virada: toda sobra (ou excesso) do disponível vai para a reserva; o novo valor mensal passa a valer
-function virada(S,L){const DA=der(S,L),d=wS(S,L+1);S.cats.forEach(c=>{put(S,{id:'vir:'+c.id+':'+L,t:'vir',dt:d,c:c.id,v:DA[c.id].P-DA[c.id].sp,L});c.v=c.vn});
+function virada(S,L){S.cats.forEach(c=>{if(c.pct>0&&L>=(c.pctL0||0))c.v=pctDe(c,recebidoMes(S,L))});const DA=der(S,L),d=wS(S,L+1),RN=recebidoMes(S,L+1);S.cats.forEach(c=>{put(S,{id:'vir:'+c.id+':'+L,t:'vir',dt:d,c:c.id,v:DA[c.id].P-DA[c.id].sp,L});c.v=c.pct>0&&L+1>=(c.pctL0||0)?pctDe(c,RN):c.vn});
  allCards(S).forEach(cd=>{if(cd.fechN!=null&&cd.fechN!==cd.fech){if(!cd.fh)cd.fh=[{d:'0000-01-01',fech:cd.fech}];cd.fh.push({d,fech:cd.fechN});cd.fech=cd.fechN}if(cd.vencN!=null)cd.venc=cd.vencN;cd.fechN=null;cd.vencN=null});
  if(S.virN!=null&&S.virN!==S.vir)switchVir(S,L+1,S.virN);S.virN=null}
 function sync(S){const M=M0(S);let L=S.lastL;while(true){gen(S,L);payFats(S);if(L>=M)break;virada(S,L);L++;S.lastL=L}S.lastL=M;payFats(S);return S}
@@ -165,6 +166,19 @@ function alertSt(S,DA){const CV=cover(S,DA),M=M0(S),ag=aguard(S),wait=S.today<ad
  const pctW=CV.P>0?(CV.folga+agV)/CV.P*100:100;return {show:pctW<lim,wait:false,ag,agV,CV,pctW}}
 // renda considerada no orçamento: receitas mensais + (receitas anuais − parte já destinada) ÷ 12
 const renda=S=>sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+Math.round(sumBy(S.extras,e=>e.v-xDest(e))/12);
+// categorias com valor mensal em porcentagem da renda do mês:
+// - planejamento (Padrão): porcentagem das receitas esperadas para o mês;
+// - valor real do mês (P, que dá o disponível): porcentagem do que já entrou — recebimentos confirmados (com o valor
+//   informado em "recebi um valor diferente") e receitas sem confirmação, que entram sozinhas no dia. Começa em zero
+//   e cresce a cada recebimento. Receitas anuais contam só pela parte não destinada às categorias.
+// Parte destinada de receita anual (após confirmar o recebimento): com reserva automática (porquinho) vai para a
+// reserva; sem, entra no disponível do mês (o que sobrar vai para a reserva na virada).
+const numPct=s=>{const x=+String(s==null?'':s).trim().replace('%','').replace(',','.');return isFinite(x)?Math.round(x*100)/100:NaN};
+const pctTxt=p=>String(p).replace('.',',')+'%';
+const recebidoMes=(S,L)=>sumBy(S.led.filter(e=>e.t==='rec'&&mOf(S,e.dt)===L),e=>e.v)-sumBy(S.led.filter(e=>e.t==='xr'&&mOf(S,e.dt)===L),e=>e.v);
+const esperadoMes=(S,L)=>sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+sumBy(S.extras,e=>{const Y=Math.floor(L/12);return [Y-1,Y,Y+1].some(y=>y>=e.y0&&mOf(S,y+'-'+e.md)===L)?e.v-xDest(e):0});
+const pctDe=(c,base)=>Math.round(base*c.pct/100);
+function aplicaPct(S){const M=M0(S),esp=esperadoMes(S,M),rec=recebidoMes(S,M);S.cats.forEach(c=>{if(!(c.pct>0))return;c.vn=pctDe(c,esp);if(M>=(c.pctL0||0))c.v=pctDe(c,rec)})}
 
 // ----- layout de gêneros -----
 function fixTop(S){const top=S.top.filter(k=>{const t=k.split(':');if(t[0]==='g')return S.genres.some(g=>g.id===t[1]);const c=catBy(S,t[1]);return c&&!c.g});
