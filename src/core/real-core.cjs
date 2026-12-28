@@ -288,7 +288,8 @@ function spendX(S){const out={},add=(c,k,v,w)=>{if(!c)return;const o=(out[c]=out
  return out}
 function spendCM(S){const X=spendX(S),out={};for(const c in X){out[c]={};for(const k in X[c])out[c][k]=X[c][k].h+X[c][k].x}return out}
 // mês completo: já terminou e há registro do mês inteiro (usuário já usava o Real no 1º dia, ou histórico de exemplo)
-const mFull=(S,k)=>dOf(k,lastD(k))<S.today&&(S.infDemo?k>=2024*12:dOf(k,1)>=S.since);
+// histórico importado (S.hist0): meses anteriores ao início do uso também contam como completos
+const mFull=(S,k)=>dOf(k,lastD(k))<S.today&&(S.infDemo?k>=2024*12:dOf(k,1)>=S.since||(S.hist0!=null&&k>=S.hist0&&k<kOf(S.since)));
 function infWin(mode,k){const r=(a,b)=>{const o=[];for(let j=a;j<=b;j++)o.push(j);return o};
  if(mode==='m')return {cur:[k],base:[k-1]};if(mode==='a'){const y0=Math.floor(k/12)*12;return {cur:r(y0,k),base:r(y0-12,k-12)}}return {cur:r(k-11,k),base:r(k-23,k-12)}}
 const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
@@ -448,6 +449,27 @@ class Component extends DCLogic {
   const P=PG[S.pg]||PG.plano;if(P.up){this.setState({pg:P.up});return true}
   if(S.pg!=='plano'){this.setState({pg:'plano'});return true}
   return false}
+ // ----- importar dados (Admin): arquivo preparado na conversa; grava só na família de quem está usando -----
+ impNorm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase()}
+ impLer(o,S){S=S||this.state;const err=[];if(!o||o.real_import!==1)return {erro:'Este arquivo não é uma importação do Real.'};
+  const fam=(this.props.eu&&this.props.eu.family_name)||'';if(o.familia&&fam&&this.impNorm(o.familia)!==this.impNorm(fam))return {erro:'Este arquivo foi preparado para a família “'+o.familia+'”, não para “'+fam+'”.'};
+  const byN={};S.cats.forEach(c=>{byN[this.impNorm(c.n)]=c});const acha=x=>(x.id&&catBy(S,x.id))||byN[this.impNorm(x.n)];
+  const DA=der(S),num=v=>typeof v==='number'?Math.round(v*100):toC(v),res=[],plan=[],hist=[],fora=[];
+  (o.categorias||[]).forEach(x=>{const c=acha(x);if(!c){fora.push(x.n||x.id);return}
+   if(x.reserva!=null){const alvo=num(x.reserva);res.push({c:c.id,n:c.n,de:DA[c.id].R,para:alvo})}
+   if(x.planejado!=null)plan.push({c:c.id,n:c.n,de:c.vn,para:num(x.planejado)})});
+  (o.historico||[]).forEach(x=>{const c=acha(x);if(!c){fora.push(x.n||x.id);return}if(!/^\d{4}-\d{2}$/.test(x.mes||''))return err.push('mês inválido: '+x.mes);
+   const k=kOf(x.mes+'-01');if(k>=kOf(S.since))return err.push(c.n+' '+x.mes+': mês em que o Real já tem registros');const v=num(x.v);if(v>0)hist.push({c:c.id,n:c.n,k,v})});
+  return {res,plan,hist,fora:[...new Set(fora)],err,mesAtual:!!o.aplicar_no_mes_atual}}
+ impPrev(o){const r=this.impLer(o);if(r.erro)return this.toast(r.erro);if(!r.res.length&&!r.plan.length&&!r.hist.length)return this.toast('Nada para importar neste arquivo.');this.setState({modal:'imp',imp:r})}
+ impOk(){const S=this.state,r=S.imp;if(!r)return;const ts=Date.now(),hoje=S.today;
+  this.up(s=>{const DA=der(s);
+   r.res.forEach(x=>{const d=x.para-DA[x.c].R;if(d)put(s,{id:'imp:r:'+x.c+':'+ts,t:'rini',dt:hoje,c:x.c,v:d,d:'Reserva informada (importação)',ts})});
+   r.plan.forEach(x=>{const c=catBy(s,x.c);c.vn=x.para;c.pct=null;if(r.mesAtual)c.v=x.para});
+   r.hist.forEach(x=>put(s,{id:'imp:h:'+x.c+':'+x.k,t:'buy',dt:dOf(x.k,15),c:x.c,v:x.v,d:'Histórico importado',hist:1}));
+   if(r.hist.length){const k0=Math.min(...r.hist.map(x=>x.k));s.hist0=s.hist0==null?k0:Math.min(s.hist0,k0)}
+   s.modal=null;s.imp=null});
+  this.toast('Importação concluída: '+r.res.length+' reserva(s), '+r.plan.length+' valor(es) planejado(s), '+r.hist.length+' mês(es) de histórico.')}
  toast(t){this.setState({toast:t});clearTimeout(this._t);this._t=setTimeout(()=>this.setState({toast:null}),3200)}
  ask(msg,fn,yes){this._cf=fn;this.setState({modal:'confirm',cfMsg:msg,cfYes:yes||'Excluir'})}
  openForm(kind,title,fields,data,ctx,note){this.setState({modal:'form',form:{kind,title,fields,data,ctx,note:note||''}})}
@@ -1096,6 +1118,12 @@ class Component extends DCLogic {
    showAlert,alertOk:()=>set({alertOn:false}),alertSaldo:()=>set({alertOn:false,pg:'saldo'}),
    showPlan,planTxt:planDue?'“'+planDue.x.d+'” estava previsto para '+ddmm(planDue.dt)+'. Aconteceu?':'',planYes:()=>planDue&&this.realizar(planDue),planNo:()=>{const k=planDue.k+planDue.x.id+(planDue.Y||'');this.up(s=>{s.planSn=s.planSn||{};s.planSn[k]=addDays(s.today,7)})},
    mEstp:S.modal==='estp',estpN:S.estp?(S.parcs.find(q=>q.id===S.estp.id)||{}).d:'',estA:S.estp&&S.estp.opt==='A'?'sel':'',estB:S.estp&&S.estp.opt==='B'?'sel':'',pickA:()=>this.setState(s=>({estp:Object.assign({},s.estp,{opt:'A'})})),pickB:()=>this.setState(s=>({estp:Object.assign({},s.estp,{opt:'B'})})),estpOk:()=>this.estParcOk(),
+   mImp:S.modal==='imp',impV:(()=>{const r=S.imp;if(!r)return {res:[],plan:[],hist:'',fora:'',hasFora:false,err:'',hasErr:false};const g={};r.hist.forEach(x=>{g[x.n]=(g[x.n]||0)+1});
+    return {fam:(this.props.eu&&this.props.eu.family_name)||'sua família',res:r.res.map(x=>({n:x.n,de:brl(x.de),para:brl(x.para)})),hasRes:r.res.length>0,plan:r.plan.map(x=>({n:x.n,de:brl(x.de),para:brl(x.para)})),hasPlan:r.plan.length>0,
+     planQ:r.mesAtual?'Valem já neste mês e nos próximos.':'Valem a partir da próxima virada.',hist:r.hist.length?r.hist.length+' lançamento(s) de histórico em '+Object.keys(g).length+' categoria(s), de '+ml(Math.min(...r.hist.map(x=>x.k)))+' a '+ml(Math.max(...r.hist.map(x=>x.k)))+'. Entram só na Análise de gastos e nos gráficos: não mexem em saldo, reservas nem no mês atual.':'',hasHist:r.hist.length>0,
+     fora:r.fora.join(', '),hasFora:r.fora.length>0,err:r.err.slice(0,5).join(' · '),hasErr:r.err.length>0}})(),
+   impFile:e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;f.text().then(x=>{let o;try{o=JSON.parse(x)}catch(_){return this.toast('Arquivo inválido: não é um JSON.')}this.impPrev(o)})},
+   impGo:()=>this.impOk(),impCancel:()=>set({modal:null,imp:null}),
    mForm:S.modal==='form',form,saveF:()=>this.save(false),close:()=>set({modal:null,form:null}),
    mWarn:S.modal==='warn',warnTxt:S.warnTxt||'',forceT:()=>this.save(true),backT:()=>set({modal:'form'}),
    mPick:S.modal==='pick',pick,pickN:S.modal==='pick'?(S.genres.find(g=>g.id===S.pickG)||{}).n:'',

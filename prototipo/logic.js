@@ -283,7 +283,8 @@ function spendX(S){const out={},add=(c,k,v,w)=>{if(!c)return;const o=(out[c]=out
  return out}
 function spendCM(S){const X=spendX(S),out={};for(const c in X){out[c]={};for(const k in X[c])out[c][k]=X[c][k].h+X[c][k].x}return out}
 // mês completo: já terminou e há registro do mês inteiro (usuário já usava o Real no 1º dia, ou histórico de exemplo)
-const mFull=(S,k)=>dOf(k,lastD(k))<S.today&&(S.infDemo?k>=2024*12:dOf(k,1)>=S.since);
+// histórico importado (S.hist0): meses anteriores ao início do uso também contam como completos
+const mFull=(S,k)=>dOf(k,lastD(k))<S.today&&(S.infDemo?k>=2024*12:dOf(k,1)>=S.since||(S.hist0!=null&&k>=S.hist0&&k<kOf(S.since)));
 function infWin(mode,k){const r=(a,b)=>{const o=[];for(let j=a;j<=b;j++)o.push(j);return o};
  if(mode==='m')return {cur:[k],base:[k-1]};if(mode==='a'){const y0=Math.floor(k/12)*12;return {cur:r(y0,k),base:r(y0-12,k-12)}}return {cur:r(k-11,k),base:r(k-23,k-12)}}
 const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
