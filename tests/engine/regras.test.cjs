@@ -393,4 +393,19 @@ let c=mk();
  const p={key:'e:'+E.id+':teste',k:'e',x:E,v:E.v};const D0=der(c.state),Ron=D0[on].R,Doff=D0[off].D+0,spOff=D0[off].sp;
  c.up(s=>c.applyRec(s,p,'sim',E.v,null,false));const D1=der(c.state);
  ok('35e. Receita anual confirmada: com porquinho vai para a reserva; sem porquinho entra no disponível do mês',D1[on].R===Ron+E.dest[on]&&D1[off].sp===spOff-E.dest[off],'reserva +'+B(D1[on].R-Ron)+' · disponível +'+B(spOff-D1[off].sp))}
+// ===== 36. Importar dados (Admin) =====
+{const c=mk();c.props.eu={family_name:'Família Exemplo',role:'titular'};c.state.rec=false;coverAll(c);const S=c.state,a=S.cats[0],b=S.cats[1],F0=F(c),B0=sumBy(S.banks,x=>bankBal(S,x.id).tot);
+ const k0=kOf(S.since)-3,mes=k=>Math.floor(k/12)+'-'+String(k%12+1).padStart(2,'0');
+ const arq={real_import:1,familia:'Família Exemplo',categorias:[{n:a.n.toUpperCase(),reserva:1234.56},{n:' '+b.n+' ',planejado:'321,00'},{n:'Categoria que não existe',reserva:10}],
+  historico:[{n:a.n,mes:mes(k0),v:500},{n:a.n,mes:mes(k0+1),v:600},{n:b.n,mes:mes(kOf(S.since)),v:99}]};
+ ok('36a. Arquivo de outra família é recusado',!!c.impLer(Object.assign({},arq,{familia:'Outra'})).erro);
+ ok('36b. Arquivo que não é do Real é recusado',!!c.impLer({x:1}).erro);
+ c.impPrev(arq);const r=c.state.imp;
+ ok('36c. Conferência antes de gravar: acha categorias pelo nome (sem diferenciar maiúsculas e espaços), lista as não encontradas e recusa meses já registrados',c.state.modal==='imp'&&r.res.length===1&&r.plan.length===1&&r.hist.length===2&&r.fora.length===1&&r.err.length===1);
+ c.impOk();const DA=der(c.state);
+ ok('36d. A reserva passa a ser o valor informado e o planejado vale na próxima virada',DA[a.id].R===123456&&catBy(c.state,b.id).vn===32100&&catBy(c.state,b.id).v===b.v);
+ ok('36e. O histórico não mexe no saldo dos bancos nem no mês atual',sumBy(c.state.banks,x=>bankBal(c.state,x.id).tot)===B0&&DA[a.id].sp===der(S)[a.id].sp);
+ const SP=spendCM(c.state);ok('36f. O histórico aparece nos gastos por mês (Análise de gastos) e marca o início do histórico',SP[a.id][k0]>=50000&&c.state.hist0===k0);
+ const n1=c.state.led.length;c.impPrev(Object.assign({},arq,{categorias:[]}));c.impOk();
+ ok('36g. Importar o mesmo histórico de novo não duplica',c.state.led.length===n1)}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;

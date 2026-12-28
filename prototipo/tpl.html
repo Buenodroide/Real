@@ -646,6 +646,11 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
    <sc-if value="{{tAdmin}}" hint-placeholder-val="{{ false }}">
     <div style="padding: 10px 14px; border-radius: 14px; background: #3ee0d012; border: 1px solid #3ee0d040; font-size: 13px; color: #cfd7e2">Área visível só para você, administrador da plataforma. O acesso exige a verificação em duas etapas (Google Authenticator). Aqui você vê quem usa o app e quando, mas <b>não vê os dados financeiros</b> das famílias.</div>
 
+    <div class="card"><b>Importar dados</b>
+     <p class="mut" style="margin: 2px 0 8px">Somente para a sua família: carrega o arquivo de importação preparado na conversa (reservas, valores planejados e histórico de gastos). Antes de gravar, mostra tudo para você conferir.</p>
+     <label class="b2" style="display: flex; align-items: center; justify-content: center; height: 40px; color: #3ee0d0; cursor: pointer">Importar dados<input type="file" accept=".json,application/json" style="display: none" aria-label="Arquivo de importação" onChange="{{impFile}}"></label>
+    </div>
+
     <div class="card"><b>Liberar nova família</b>
      <p class="mut" style="margin: 2px 0 8px">Ninguém entra sem convite. Informe o e-mail de quem será o titular. Ele cria a conta, dá nome à família e convida os outros membros.</p>
      <div style="display: flex; gap: 8px"><input class="inp" type="email" placeholder="email@exemplo.com" aria-label="E-mail do titular" value="{{plat.newE}}" onChange="{{plat.setNewE}}"><button class="b2" style="flex: none; color: #3ee0d0" onClick="{{plat.invite}}">Enviar convite</button></div>
@@ -947,6 +952,22 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
  <div class="ov" style="align-items: center"><div class="sh" style="text-align: center">
   <div class="cq">Fale o valor…</div><p class="mut">Simulação do ditado: no app real o microfone do aparelho é usado.</p>
   <div class="yn"><button style="background: #161f2b; border: 1px solid #243142" onClick="{{close}}">Cancelar</button><button class="y" onClick="{{vozOk}}">“45,90”</button></div>
+ </div></div>
+</sc-if>
+
+<!-- importar dados: conferência antes de gravar -->
+<sc-if value="{{mImp}}" hint-placeholder-val="{{ false }}">
+ <div class="ov"><div class="sh">
+  <b class="br" style="font-size: 18px">Importar dados</b>
+  <p class="mut" style="margin: 4px 0 0">Destino: <b style="color: #e8eef6">{{impV.fam}}</b> (só a sua família). Confira e toque em Importar.</p>
+  <sc-if value="{{impV.hasRes}}" hint-placeholder-val="{{ true }}"><div class="card"><b>Reservas</b><p class="mut" style="margin: 2px 0 4px">A reserva de cada categoria passa a ser o valor informado.</p>
+   <sc-for list="{{impV.res}}" as="r" hint-placeholder-count="3"><div style="display: flex; gap: 8px; font-size: 12.5px; padding-top: 4px"><span class="el" style="flex: 1">{{r.n}}</span><span class="num mut">{{r.de}} →</span><b class="num" style="color: #39ff14">{{r.para}}</b></div></sc-for></div></sc-if>
+  <sc-if value="{{impV.hasPlan}}" hint-placeholder-val="{{ false }}"><div class="card"><b>Valores planejados</b><p class="mut" style="margin: 2px 0 4px">{{impV.planQ}}</p>
+   <sc-for list="{{impV.plan}}" as="r" hint-placeholder-count="3"><div style="display: flex; gap: 8px; font-size: 12.5px; padding-top: 4px"><span class="el" style="flex: 1">{{r.n}}</span><span class="num mut">{{r.de}} →</span><b class="num">{{r.para}}</b></div></sc-for></div></sc-if>
+  <sc-if value="{{impV.hasHist}}" hint-placeholder-val="{{ false }}"><div class="card"><b>Histórico de gastos</b><p class="mut" style="margin: 2px 0 0">{{impV.hist}}</p></div></sc-if>
+  <sc-if value="{{impV.hasFora}}" hint-placeholder-val="{{ false }}"><p style="margin: 8px 0 0; font-size: 12.5px; color: #f5b942">Não encontradas na sua conta (serão ignoradas): {{impV.fora}}</p></sc-if>
+  <sc-if value="{{impV.hasErr}}" hint-placeholder-val="{{ false }}"><p style="margin: 6px 0 0; font-size: 12.5px; color: #ff5a5a">Ignorados: {{impV.err}}</p></sc-if>
+  <div style="display: flex; gap: 8px; margin-top: 14px"><button class="b2" onClick="{{impCancel}}">Cancelar</button><button class="go" style="flex: 1; height: 44px; margin: 0; font-size: 15px" onClick="{{impGo}}">Importar</button></div>
  </div></div>
 </sc-if>
 

@@ -28,4 +28,4 @@ class Demo extends core.Component {
   }
 }
 
-render(h(Demo, { startOnboarding: new URLSearchParams(location.search).has('onb'), admin: false, adminOk: false, frameH: '100vh', eu: { role: 'titular', email: 'maria@exemplo.com', family_name: 'Família Exemplo' } }), document.getElementById('app'));
+render(h(Demo, { startOnboarding: new URLSearchParams(location.search).has('onb'), admin: new URLSearchParams(location.search).has('admin'), adminOk: false, frameH: '100vh', eu: { role: 'titular', email: 'maria@exemplo.com', family_name: 'Família Exemplo' } }), document.getElementById('app'));
