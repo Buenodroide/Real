@@ -212,7 +212,7 @@ function seed(){
   ia:[{id:'i1',d:'IPVA',c:'c10',v:144000,p:3,dt:'2027-01-20',f:'pb',done:{}},{id:'i2',d:'IPTU',c:'c4',v:120000,p:10,dt:'2027-02-10',f:'pb',done:{}},{id:'i3',d:'Seguro auto',c:'c12',v:216000,p:1,dt:'2027-05-10',f:'cc',done:{}},{id:'i4',d:'Taxa de incêndio',c:'c4',v:9000,p:1,dt:'2027-03-15',f:'pb',done:{}},{id:'i5',d:'Material escolar',c:'c18',v:80000,p:2,dt:'2027-01-25',f:'cc',done:{}}],
   sugIA:[{k:'IPTU',on:true,v:'1200'},{k:'IPVA',on:true,v:'1440'},{k:'Seguro automotivo',on:true,v:'2160'},{k:'Taxa de incêndio',on:false,v:'90'},{k:'Material escolar',on:false,v:'800'}],
   led:[],snz:{},skip:{},ack:{},lastL:0,hist:[],
-  ordParc:'venc',ordProg:'venc',credDesc:true,aglut:false,credCard:'cc',
+  ordParc:'venc',ordProg:'venc',credDesc:true,aglut:false,aglParc:false,aglProg:false,credCard:'cc',
   favs:['c1','c11','c23','c16','c6'],ordOut:'padrao',recent:[],
   colW:{plano:[140,66,66,66],parc:[100,70,46,100,34],prog:[96,104,30,74,54],proj:[62,100,100,100],cred:[46,200,86]},
   graf:{},grafOpen:false,

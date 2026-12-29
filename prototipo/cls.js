@@ -268,8 +268,14 @@ class Component extends DCLogic {
   const parcInfo=p=>{let rest=0,next=null,last=null,cur=0;for(let k=0;k<p.n;k++){if(p.stopK!=null&&k>=p.stopK)break;const dt=addMonths(p.dt,k);if(mOf(S,dt)===M)cur+=inst(p,k);if(dt>S.today){rest++;if(!next)next=dt}last=dt}return {rest,next,last,cur,pv:Math.floor(p.v/p.n)}};
   const parcAct=S.parcs.map(p=>Object.assign({p},parcInfo(p))).filter(x=>x.rest>0||x.cur>0);
   const parcs=srt(parcAct.map(x=>Object.assign({},x,{c:x.p.c,v:x.pv})),S.ordParc,(a,b)=>(a.last||'').localeCompare(b.last||'')).map(x=>({c:cn(x.p.c),v:brl(x.pv),ult:x.last?ml(mOf(S,x.last)):'—',d:x.p.d+(x.p.estB?' (estornada: paga pelo crédito)':'')+(cards(S).length>1?' · '+pn(x.p.card):''),r:x.rest,edit:()=>this.editParc(x.p),est:()=>x.p.estB?this.toast('Compra já estornada: as parcelas restantes são pagas pelo crédito na fatura.'):this.estParc(x.p)}));
+  // aglutinar: uma linha por categoria, na ordem do Padrão
+  const aglu=(rows,f)=>{const m={};rows.forEach(x=>{(m[x.c]=m[x.c]||[]).push(x)});return Object.keys(m).sort((a,b)=>catIdx(a)-catIdx(b)).map(c=>f(c,m[c]))};
+  const parcsAg=aglu(parcAct.map(x=>Object.assign({},x,{c:x.p.c})),(c,L)=>{const last=L.map(x=>x.last).filter(Boolean).sort().slice(-1)[0];
+   return {c:cn(c),v:brl(sumBy(L,x=>x.pv)),ult:last?ml(mOf(S,last)):'—',d:L.length+(L.length>1?' compras':' compra'),r:Math.max(...L.map(x=>x.rest)),ag:true}});
   const progA=S.progs.filter(p=>p.act!==false);
   const progs=srt(progA,S.ordProg,(x,y)=>occ(S,M,x.dia).localeCompare(occ(S,M,y.dia))).map(p=>{const dt=occ(S,M,p.dia),paid=has(S,'prog:'+p.id+':'+M);return {c:cn(p.c),d:p.d,dia:p.dia,v:brl(p.v),f:pn(p.f),fc:pc(p.f),st:paid?'pago':dt>S.today?'a pagar':'—',edit:()=>this.editProg(p),del:()=>this.del('progs',p.id,'o programado “'+p.d+'” (para de ser cobrado; o histórico fica)')}});
+  const progsAg=aglu(progA,(c,L)=>{const ds=L.map(p=>p.dia).sort((a,b)=>a-b),pg=L.filter(p=>has(S,'prog:'+p.id+':'+M)).length;
+   return {c:cn(c),d:L.length+(L.length>1?' programados':' programado'),dia:ds[0]===ds[ds.length-1]?ds[0]:ds[0]+'–'+ds[ds.length-1],v:brl(sumBy(L,p=>p.v)),f:pg+'/'+L.length,fc:'#8696aa',st:'pago'+(L.length>1?'s':''),ag:true}});
   // receitas
   const fontes=S.fontes.filter(f=>f.act!==false).map(f=>{const key='f:'+f.id+':'+M,r=S.led.find(e=>e.id==='rec:'+key),dt=occ(S,M,f.dia);
    const st=r?'recebido '+brl(r.v):S.skip[key]?'não vai receber neste mês':S.snz[key]?'adiado para '+ddmm(S.snz[key]):(dt<S.since&&M===f.L0)?'antes do início':dt>S.today?'previsto para '+ddmm(dt):'aguardando confirmação';
@@ -659,8 +665,8 @@ class Component extends DCLogic {
    xSave:()=>{if(xRest<0)return this.toast('A soma passa do valor da receita. Reduza antes de salvar.');
     {const T=clone(S),e=T.extras.find(q=>q.id===S.xid),d={};Object.keys(S.xd||{}).forEach(c=>{const v=toC(S.xd[c]);if(v>0)d[c]=v});e.dest=d;const r2=renda(T);
      if(r2<allocN&&r2<rd)return this.setState({modal:'warn',warnTxt:'Destinar esse valor reduz sua renda mensal considerada para '+brl(r2)+', abaixo do orçamento ('+brl(allocN)+'). Destine menos ou reduza antes as categorias no Padrão.'})}this.up(s=>{const e=s.extras.find(q=>q.id===s.xid),d={};Object.keys(s.xd||{}).forEach(c=>{const v=toC(s.xd[c]);if(v>0)d[c]=v});e.dest=d;s.pg='extras'});this.toast('Distribuição salva.')},
-   parcs,newParc:()=>this.newParc(),parcTot:brl(sumBy(parcAct,x=>x.cur)),tParc:tpl('parc',88),hParc:hdr('parc',['Categoria','Parcela','Últ.','Descrição','Rest.']),
-   progs,newProg:()=>this.editProg(null),progTot:brl(sumBy(progA,p=>p.v)),tProg:tpl('prog',64),hProg:hdr('prog',['Categoria','Descrição','Dia','Valor','Forma']),
+   parcs:S.aglParc?parcsAg:parcs,aglParcOn:S.aglParc?'on':'',togAglParc:()=>set({aglParc:!S.aglParc}),notAglParc:!S.aglParc,newParc:()=>this.newParc(),parcTot:brl(sumBy(parcAct,x=>x.cur)),tParc:tpl('parc',88),hParc:hdr('parc',['Categoria','Parcela','Últ.','Descrição','Rest.']),
+   progs:S.aglProg?progsAg:progs,aglProgOn:S.aglProg?'on':'',togAglProg:()=>set({aglProg:!S.aglProg}),notAglProg:!S.aglProg,newProg:()=>this.editProg(null),progTot:brl(sumBy(progA,p=>p.v)),tProg:tpl('prog',64),hProg:hdr('prog',['Categoria','Descrição','Dia','Valor','Forma']),
    cred,credTot:brl(credTot),credHead,fatAnt:brl(fatAnt),fatSt,cardTabs,multiCard:CDS.length>1,
    ordL:S.credDesc?'Mais recentes primeiro':'Mais antigos primeiro',togOrd:()=>set({credDesc:!S.credDesc}),aglOn:S.aglut?'on':'',togAgl:()=>set({aglut:!S.aglut}),tCred:tpl('cred'),hCred:hdr('cred',['Data','Categoria · descrição','Valor']),
    resTot:brl(sumBy(S.cats,c=>DA[c.id].R)),

@@ -427,4 +427,9 @@ let c=mk();
  c.impPrev({real_import:1,faturas:[{cartao:cd.n,valor:'1.234,56',vencimento:due}]});c.impOk();c.impPrev({real_import:1,faturas:[{cartao:cd.n,valor:'1.234,56',vencimento:due}]});c.impOk();
  const x=cardSt(c.state,cd).list.find(q=>q.K===K);
  ok('36l. Fatura fechada entra no cartão como fatura a pagar (reimportar não duplica)',x&&x.tot===antes+123456&&x.st!=='aberta','fatura '+B(x?x.tot:0))}
+// ===== 37. Aglutinar em Parcelas e Programados =====
+{const c=mk();c.state.rec=false;coverAll(c);const S=c.state;const v0=c.renderVals();c.state.aglParc=true;c.state.aglProg=true;const v1=c.renderVals();
+ const nc=a=>new Set(a.map(x=>x.c)).size,num=s=>toC(String(s).replace('R$','').trim());
+ ok('37a. Aglutinar Parcelas: uma linha por categoria, mesma soma das parcelas, sem editar/estornar',v1.parcs.length===nc(v0.parcs)&&sumBy(v1.parcs,x=>num(x.v))===sumBy(v0.parcs,x=>num(x.v))&&v1.parcs.every(x=>x.ag)&&v1.notAglParc===false,v0.parcs.length+' → '+v1.parcs.length+' linhas');
+ ok('37b. Aglutinar Programados: uma linha por categoria e mesma soma',v1.progs.length===nc(v0.progs)&&sumBy(v1.progs,x=>num(x.v))===sumBy(v0.progs,x=>num(x.v))&&v1.notAglProg===false,v0.progs.length+' → '+v1.progs.length+' linhas')}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;
