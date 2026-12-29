@@ -43,18 +43,28 @@ class Component extends DCLogic {
   (o.categorias||[]).forEach(x=>{const c=acha(x);if(!c){fora.push(x.n||x.id);return}
    if(x.reserva!=null){const alvo=num(x.reserva);res.push({c:c.id,n:c.n,de:DA[c.id].R,para:alvo})}
    if(x.planejado!=null)plan.push({c:c.id,n:c.n,de:c.vn,para:num(x.planejado)})});
+  // histórico: até o mês em que o Real começou (nesse mês, o importado substitui os registros do Real na Análise); negativo = dinheiro devolvido
   (o.historico||[]).forEach(x=>{const c=acha(x);if(!c){fora.push(x.n||x.id);return}if(!/^\d{4}-\d{2}$/.test(x.mes||''))return err.push('mês inválido: '+x.mes);
-   const k=kOf(x.mes+'-01');if(k>=kOf(S.since))return err.push(c.n+' '+x.mes+': mês em que o Real já tem registros');const v=num(x.v);if(v>0)hist.push({c:c.id,n:c.n,k,v})});
-  return {res,plan,hist,fora:[...new Set(fora)],err,mesAtual:!!o.aplicar_no_mes_atual}}
- impPrev(o){const r=this.impLer(o);if(r.erro)return this.toast(r.erro);if(!r.res.length&&!r.plan.length&&!r.hist.length)return this.toast('Nada para importar neste arquivo.');this.setState({modal:'imp',imp:r})}
+   const k=kOf(x.mes+'-01');if(k>kOf(S.since))return err.push(c.n+' '+x.mes+': mês posterior ao início do uso do Real');const v=num(x.v);if(v)hist.push({c:c.id,n:c.n,k,v})});
+  // fatura fechada de cartão (a última fechada, ainda não paga)
+  const fat=[];(o.faturas||[]).forEach(x=>{const cd=allCards(S).find(p=>this.impNorm(p.n)===this.impNorm(x.cartao));if(!cd)return err.push('cartão não encontrado: '+x.cartao);
+   const K=prevClose(cd,kClose(cd,S.today)),v=num(x.valor);if(x.fechamento&&x.fechamento!==K)return err.push(cd.n+': a última fatura fechada é a de '+ddmm(K)+', não '+ddmm(x.fechamento));
+   if(x.vencimento&&x.vencimento!==dueDt(cd,K))return err.push(cd.n+': o vencimento dessa fatura no Real é '+ddmm(dueDt(cd,K))+', não '+ddmm(x.vencimento));
+   if(S.led.some(e=>e.t==='fat'&&e.card===cd.id&&e.K===K))return err.push(cd.n+': a fatura de '+ddmm(K)+' já foi paga no Real');
+   if(S.led.some(e=>e.t==='fini'&&e.card===cd.id&&e.K===K&&!/^fini:imp:/.test(e.id)))return err.push(cd.n+': a fatura de '+ddmm(K)+' já foi informada no cadastro inicial');
+   if(v>0)fat.push({cd:cd.id,n:cd.n,K,due:dueDt(cd,K),v})});
+  return {res,plan,hist,fat,fora:[...new Set(fora)],err,mesAtual:!!o.aplicar_no_mes_atual}}
+ impPrev(o){const r=this.impLer(o);if(r.erro)return this.toast(r.erro);if(!r.res.length&&!r.plan.length&&!r.hist.length&&!r.fat.length)return this.toast('Nada para importar neste arquivo.');this.setState({modal:'imp',imp:r})}
  impOk(){const S=this.state,r=S.imp;if(!r)return;const ts=Date.now(),hoje=S.today;
   this.up(s=>{const DA=der(s);
    r.res.forEach(x=>{const d=x.para-DA[x.c].R;if(d)put(s,{id:'imp:r:'+x.c+':'+ts,t:'rini',dt:hoje,c:x.c,v:d,d:'Reserva informada (importação)',ts})});
    r.plan.forEach(x=>{const c=catBy(s,x.c);c.vn=x.para;c.pct=null;if(r.mesAtual)c.v=x.para});
-   r.hist.forEach(x=>put(s,{id:'imp:h:'+x.c+':'+x.k,t:'buy',dt:dOf(x.k,15),c:x.c,v:x.v,d:'Histórico importado',hist:1}));
-   if(r.hist.length){const k0=Math.min(...r.hist.map(x=>x.k));s.hist0=s.hist0==null?k0:Math.min(s.hist0,k0)}
+   // reimportar o histórico substitui o valor do mesmo mês e categoria
+   r.hist.forEach(x=>{const e={id:'imp:h:'+x.c+':'+x.k,t:x.v>0?'buy':'est',dt:dOf(x.k,15),c:x.c,v:Math.abs(x.v),d:x.v>0?'Histórico importado':'Histórico importado (valor devolvido)',hist:1},i=s.led.findIndex(q=>q.id===e.id);if(i>=0){if(s.led[i].hist)s.led[i]=e}else s.led.push(e)});
+   if(r.hist.length){const k0=Math.min(...r.hist.map(x=>x.k)),k1=Math.max(...r.hist.map(x=>x.k));s.hist0=s.hist0==null?k0:Math.min(s.hist0,k0);s.histAte=s.histAte==null?k1:Math.max(s.histAte,k1)}
+   r.fat.forEach(x=>{const e={id:'fini:imp:'+x.cd+':'+x.K,t:'fini',dt:hoje,card:x.cd,K:x.K,v:x.v,d:'Fatura fechada (importação)'},i=s.led.findIndex(q=>q.id===e.id);if(i>=0)s.led[i]=e;else s.led.push(e)});
    s.modal=null;s.imp=null});
-  this.toast('Importação concluída: '+r.res.length+' reserva(s), '+r.plan.length+' valor(es) planejado(s), '+r.hist.length+' mês(es) de histórico.')}
+  this.toast('Importação concluída: '+r.res.length+' reserva(s), '+r.plan.length+' valor(es) planejado(s), '+r.hist.length+' mês(es) de histórico'+(r.fat.length?', '+r.fat.length+' fatura(s) fechada(s)':'')+'.')}
  toast(t){this.setState({toast:t});clearTimeout(this._t);this._t=setTimeout(()=>this.setState({toast:null}),3200)}
  ask(msg,fn,yes){this._cf=fn;this.setState({modal:'confirm',cfMsg:msg,cfYes:yes||'Excluir'})}
  openForm(kind,title,fields,data,ctx,note){this.setState({modal:'form',form:{kind,title,fields,data,ctx,note:note||''}})}
@@ -703,9 +713,12 @@ class Component extends DCLogic {
    showAlert,alertOk:()=>set({alertOn:false}),alertSaldo:()=>set({alertOn:false,pg:'saldo'}),
    showPlan,planTxt:planDue?'“'+planDue.x.d+'” estava previsto para '+ddmm(planDue.dt)+'. Aconteceu?':'',planYes:()=>planDue&&this.realizar(planDue),planNo:()=>{const k=planDue.k+planDue.x.id+(planDue.Y||'');this.up(s=>{s.planSn=s.planSn||{};s.planSn[k]=addDays(s.today,7)})},
    mEstp:S.modal==='estp',estpN:S.estp?(S.parcs.find(q=>q.id===S.estp.id)||{}).d:'',estA:S.estp&&S.estp.opt==='A'?'sel':'',estB:S.estp&&S.estp.opt==='B'?'sel':'',pickA:()=>this.setState(s=>({estp:Object.assign({},s.estp,{opt:'A'})})),pickB:()=>this.setState(s=>({estp:Object.assign({},s.estp,{opt:'B'})})),estpOk:()=>this.estParcOk(),
-   mImp:S.modal==='imp',impV:(()=>{const r=S.imp;if(!r)return {res:[],plan:[],hist:'',fora:'',hasFora:false,err:'',hasErr:false};const g={};r.hist.forEach(x=>{g[x.n]=(g[x.n]||0)+1});
+   mImp:S.modal==='imp',impV:(()=>{const r=S.imp;if(!r)return {res:[],plan:[],hist:'',fat:[],hasFat:false,histNeg:'',histSub:'',fora:'',hasFora:false,err:'',hasErr:false};const g={};r.hist.forEach(x=>{g[x.n]=(g[x.n]||0)+1});
     return {fam:(this.props.eu&&this.props.eu.family_name)||'sua família',res:r.res.map(x=>({n:x.n,de:brl(x.de),para:brl(x.para)})),hasRes:r.res.length>0,plan:r.plan.map(x=>({n:x.n,de:brl(x.de),para:brl(x.para)})),hasPlan:r.plan.length>0,
-     planQ:r.mesAtual?'Valem já neste mês e nos próximos.':'Valem a partir da próxima virada.',hist:r.hist.length?r.hist.length+' lançamento(s) de histórico em '+Object.keys(g).length+' categoria(s), de '+ml(Math.min(...r.hist.map(x=>x.k)))+' a '+ml(Math.max(...r.hist.map(x=>x.k)))+'. Entram só na Análise de gastos e nos gráficos: não mexem em saldo, reservas nem no mês atual.':'',hasHist:r.hist.length>0,
+     planQ:r.mesAtual?'Valem já neste mês e nos próximos.':'Valem a partir da próxima virada.',hist:r.hist.length?r.hist.length+' lançamento(s) de histórico em '+Object.keys(g).length+' categoria(s), de '+ml(Math.min(...r.hist.map(x=>x.k)))+' a '+ml(Math.max(...r.hist.map(x=>x.k)))+'. Entram só na Análise de gastos e nos gráficos: não mexem em saldo, reservas nem no mês atual. Importar de novo substitui os mesmos meses.':'',hasHist:r.hist.length>0,
+     fat:(r.fat||[]).map(x=>({n:x.n,q:'fechou em '+ddmm(x.K)+' · vence em '+ddmm(x.due),v:brl(x.v)})),hasFat:!!(r.fat&&r.fat.length),
+     histNeg:r.hist.filter(x=>x.v<0).length?r.hist.filter(x=>x.v<0).length+' mês(es) com valor negativo (dinheiro devolvido) reduzem o gasto daquele mês.':'',
+     histSub:r.hist.some(x=>x.k===kOf(S.since))?'Em '+ml(kOf(S.since))+', mês em que o Real começou, a Análise passa a usar só os valores importados.':'',
      fora:r.fora.join(', '),hasFora:r.fora.length>0,err:r.err.slice(0,5).join(' · '),hasErr:r.err.length>0}})(),
    impFile:e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;f.text().then(x=>{let o;try{o=JSON.parse(x)}catch(_){return this.toast('Arquivo inválido: não é um JSON.')}this.impPrev(o)})},
    impGo:()=>this.impOk(),impCancel:()=>set({modal:null,imp:null}),

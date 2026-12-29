@@ -272,7 +272,8 @@ function demoSp(S,c,k,Mn){Mn=Mn!=null?Mn:M0(S);if(k<2024*12)return 0;const tipo=
 // conta: compras, programados e parcelas (cada parcela no mês em que é cobrada). Desconta: estornos, no mês do gasto estornado.
 // fora: receitas, transferências e coberturas entre reservas, faturas pagas, ajustes de saldo, reservas iniciais.
 function spendX(S){const out={},add=(c,k,v,w)=>{if(!c)return;const o=(out[c]=out[c]||{}),z=(o[k]=o[k]||{h:0,x:0});z[w]+=v};
- S.led.forEach(e=>{if(e.t==='buy')add(e.c,kOf(e.dt),e.v,/^(parc|prog):/.test(e.id||'')||e.pl?'x':'h');
+ // meses cobertos pelo histórico importado (S.histAte): valem só os valores importados, não os registros do Real
+ S.led.forEach(e=>{if(S.histAte!=null&&!e.hist&&(e.t==='buy'||e.t==='est')&&kOf(e.dt)<=S.histAte)return;if(e.t==='buy')add(e.c,kOf(e.dt),e.v,/^(parc|prog):/.test(e.id||'')||e.pl?'x':'h');
   else if(e.t==='est'&&e.c){let dt=e.dt,w='h';const m=/^est:parc:(\w+):(\d+)$/.exec(e.id||'');if(m){w='x';const p=S.parcs.find(x=>x.id===m[1]);if(p)dt=addMonths(p.dt,+m[2])}add(e.c,kOf(dt),-e.v,w)}});
  if(S.infDemo){const ks=kOf(S.since),fr=(+S.since.slice(8,10)-1)/lastD(ks),Mn=M0(S);
   S.cats.forEach(c=>{const it=infItem(S,c.id)||'geral',kr=2026*12+10;
@@ -284,7 +285,7 @@ function spendX(S){const out={},add=(c,k,v,w)=>{if(!c)return;const o=(out[c]=out
 function spendCM(S){const X=spendX(S),out={};for(const c in X){out[c]={};for(const k in X[c])out[c][k]=X[c][k].h+X[c][k].x}return out}
 // mês completo: já terminou e há registro do mês inteiro (usuário já usava o Real no 1º dia, ou histórico de exemplo)
 // histórico importado (S.hist0): meses anteriores ao início do uso também contam como completos
-const mFull=(S,k)=>dOf(k,lastD(k))<S.today&&(S.infDemo?k>=2024*12:dOf(k,1)>=S.since||(S.hist0!=null&&k>=S.hist0&&k<kOf(S.since)));
+const mFull=(S,k)=>dOf(k,lastD(k))<S.today&&(S.infDemo?k>=2024*12:dOf(k,1)>=S.since||(S.hist0!=null&&k>=S.hist0&&k<=(S.histAte!=null?S.histAte:kOf(S.since)-1)));
 function infWin(mode,k){const r=(a,b)=>{const o=[];for(let j=a;j<=b;j++)o.push(j);return o};
  if(mode==='m')return {cur:[k],base:[k-1]};if(mode==='a'){const y0=Math.floor(k/12)*12;return {cur:r(y0,k),base:r(y0-12,k-12)}}return {cur:r(k-11,k),base:r(k-23,k-12)}}
 const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;

@@ -397,15 +397,34 @@ let c=mk();
 {const c=mk();c.props.eu={family_name:'Família Exemplo',role:'titular'};c.state.rec=false;coverAll(c);const S=c.state,a=S.cats[0],b=S.cats[1],F0=F(c),B0=sumBy(S.banks,x=>bankBal(S,x.id).tot);
  const k0=kOf(S.since)-3,mes=k=>Math.floor(k/12)+'-'+String(k%12+1).padStart(2,'0');
  const arq={real_import:1,familia:'Família Exemplo',categorias:[{n:a.n.toUpperCase(),reserva:1234.56},{n:' '+b.n+' ',planejado:'321,00'},{n:'Categoria que não existe',reserva:10}],
-  historico:[{n:a.n,mes:mes(k0),v:500},{n:a.n,mes:mes(k0+1),v:600},{n:b.n,mes:mes(kOf(S.since)),v:99}]};
+  historico:[{n:a.n,mes:mes(k0),v:500},{n:a.n,mes:mes(k0+1),v:600},{n:b.n,mes:mes(kOf(S.since)+1),v:99}]};
  ok('36a. Arquivo de outra família é recusado',!!c.impLer(Object.assign({},arq,{familia:'Outra'})).erro);
  ok('36b. Arquivo que não é do Real é recusado',!!c.impLer({x:1}).erro);
  c.impPrev(arq);const r=c.state.imp;
- ok('36c. Conferência antes de gravar: acha categorias pelo nome (sem diferenciar maiúsculas e espaços), lista as não encontradas e recusa meses já registrados',c.state.modal==='imp'&&r.res.length===1&&r.plan.length===1&&r.hist.length===2&&r.fora.length===1&&r.err.length===1);
+ ok('36c. Conferência antes de gravar: acha categorias pelo nome (sem diferenciar maiúsculas e espaços), lista as não encontradas e recusa meses posteriores ao início do Real',c.state.modal==='imp'&&r.res.length===1&&r.plan.length===1&&r.hist.length===2&&r.fora.length===1&&r.err.length===1);
  c.impOk();const DA=der(c.state);
  ok('36d. A reserva passa a ser o valor informado e o planejado vale na próxima virada',DA[a.id].R===123456&&catBy(c.state,b.id).vn===32100&&catBy(c.state,b.id).v===b.v);
  ok('36e. O histórico não mexe no saldo dos bancos nem no mês atual',sumBy(c.state.banks,x=>bankBal(c.state,x.id).tot)===B0&&DA[a.id].sp===der(S)[a.id].sp);
  const SP=spendCM(c.state);ok('36f. O histórico aparece nos gastos por mês (Análise de gastos) e marca o início do histórico',SP[a.id][k0]>=50000&&c.state.hist0===k0);
  const n1=c.state.led.length;c.impPrev(Object.assign({},arq,{categorias:[]}));c.impOk();
  ok('36g. Importar o mesmo histórico de novo não duplica',c.state.led.length===n1)}
+// ===== 36h–36l. Importar: devolução, substituição, mês de início e fatura fechada =====
+{const c=mk();c.props.eu={family_name:'Família Exemplo',role:'titular'};c.state.rec=false;c.state.infDemo=false;coverAll(c);const S0=c.state,a=S0.cats[0],ks=kOf(S0.since),mes=k=>Math.floor(k/12)+'-'+String(k%12+1).padStart(2,'0');
+ const B0=sumBy(S0.banks,x=>bankBal(S0,x.id).tot);
+ c.impPrev({real_import:1,historico:[{n:a.n,mes:mes(ks-2),v:-300},{n:a.n,mes:mes(ks-1),v:400}]});c.impOk();
+ ok('36h. Mês negativo (dinheiro devolvido) reduz o gasto do mês na Análise sem mexer nos bancos',spendCM(c.state)[a.id][ks-2]===-30000&&sumBy(c.state.banks,x=>bankBal(c.state,x.id).tot)===B0);
+ c.impPrev({real_import:1,historico:[{n:a.n,mes:mes(ks-1),v:250}]});c.impOk();
+ ok('36i. Reimportar substitui o valor do mesmo mês (sem duplicar)',spendCM(c.state)[a.id][ks-1]===25000&&c.state.led.filter(e=>e.id==='imp:h:'+a.id+':'+(ks-1)).length===1);
+ c.up(s=>{s.led.push({id:'tst:buy',t:'buy',dt:s.since,c:a.id,v:77700})});
+ c.impPrev({real_import:1,historico:[{n:a.n,mes:mes(ks),v:1000}]});const okPrev=c.state.imp.hist.length===1;c.impOk();
+ ok('36j. Mês em que o Real começou: a Análise usa só o valor importado, não os registros do Real',okPrev&&spendCM(c.state)[a.id][ks]===100000&&c.state.histAte===ks);
+ const cd=allCards(c.state)[0];
+ const st=c.impLer({real_import:1,faturas:[{cartao:cd.n.toUpperCase(),valor:'1.234,56',vencimento:'2000-01-01'}]});
+ ok('36k. Fatura fechada com vencimento diferente do Real é recusada',st.fat.length===0&&st.err.length===1);
+ c.state.led=c.state.led.filter(e=>!(e.card===cd.id&&(e.t==='fini'||e.t==='fat')));const r0=c.impLer({real_import:1,faturas:[{cartao:cd.n,valor:1}]});
+ if(!r0.fat[0])console.log('erros',r0.err);const K=r0.fat[0].K,due=dueDt(cd,K);
+ const antes=(cardSt(c.state,cd).list.find(x=>x.K===K)||{tot:0}).tot;
+ c.impPrev({real_import:1,faturas:[{cartao:cd.n,valor:'1.234,56',vencimento:due}]});c.impOk();c.impPrev({real_import:1,faturas:[{cartao:cd.n,valor:'1.234,56',vencimento:due}]});c.impOk();
+ const x=cardSt(c.state,cd).list.find(q=>q.K===K);
+ ok('36l. Fatura fechada entra no cartão como fatura a pagar (reimportar não duplica)',x&&x.tot===antes+123456&&x.st!=='aberta','fatura '+B(x?x.tot:0))}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;
