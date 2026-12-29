@@ -5,7 +5,7 @@
 export const FAMILY_KEYS = [
   'scr', 'vir', 'vir0', 'virN', 'vh', 'since', 'alertPct', 'lastL',
   'genres', 'cats', 'top', 'banks', 'pays', 'fontes', 'extras', 'progs', 'parcs', 'gp', 'ia', 'sugIA',
-  'snz', 'skip', 'ack', 'planSn', 'favs', 'infMap', 'lpg', 'lsn', 'hist0',
+  'snz', 'skip', 'ack', 'planSn', 'favs', 'infMap', 'lpg', 'lsn', 'hist0', 'histAte',
 ];
 
 // Preferências de quem está usando (ordem das listas, colunas, filtros): ficam no aparelho.
