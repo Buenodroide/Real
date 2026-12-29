@@ -265,11 +265,12 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
    <!-- PARC -->
    <sc-if value="{{pParc}}" hint-placeholder-val="{{ false }}">
     <div style="display: flex; justify-content: space-between; align-items: center"><span class="mut">Parcelas deste mês</span><b class="num br">{{parcTot}}</b></div>
+    <div style="display: flex; justify-content: flex-end; margin: 4px 0"><button style="display: flex; align-items: center; gap: 7px; font-size: 13px; min-height: 36px" onClick="{{togAglParc}}"><span class="dot {{aglParcOn}}"></span>Aglutinar</button></div>
     <div class="tw"><div class="gr" style="grid-template-columns: {{tParc}}">
      <sc-for list="{{hParc}}" as="h" hint-placeholder-count="5"><div class="th" style="text-align: {{h.al}}">{{h.l}}<span class="rz" onPointerDown="{{h.rz}}"></span></div></sc-for><div class="th"></div>
      <sc-for list="{{parcs}}" as="p" hint-placeholder-count="6">
       <span class="el" style="color: #cfd7e2; font-size: 12.5px">{{p.c}}</span><span class="num" style="text-align: right; font-weight: 600; font-size: 12.5px">{{p.v}}</span><span class="num" style="text-align: right; color: #8696aa; font-size: 12.5px">{{p.ult}}</span><span class="el" style="font-size: 12.5px">{{p.d}}</span><span class="num" style="text-align: right; color: #f5b942; font-weight: 600; font-size: 12.5px">{{p.r}}</span>
-      <span style="display: flex; align-items: center"><button class="ib" style="width: 30px" aria-label="Editar" onClick="{{p.edit}}">PENCIL</button><button style="font-size: 11.5px; color: #ff5a5a; padding: 4px 6px; min-height: 30px" onClick="{{p.est}}">Estornar</button></span>
+      <span style="display: flex; align-items: center"><sc-if value="{{notAglParc}}" hint-placeholder-val="{{ true }}"><button class="ib" style="width: 30px" aria-label="Editar" onClick="{{p.edit}}">PENCIL</button><button style="font-size: 11.5px; color: #ff5a5a; padding: 4px 6px; min-height: 30px" onClick="{{p.est}}">Estornar</button></sc-if></span>
      </sc-for>
     </div></div>
     <button class="b2" style="width: 100%; margin-top: 12px; color: #3ee0d0" onClick="{{newParc}}">+ Novo parcelamento</button>
@@ -279,11 +280,12 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
    <!-- PROG -->
    <sc-if value="{{pProg}}" hint-placeholder-val="{{ false }}">
     <div style="display: flex; justify-content: space-between; align-items: center"><span class="mut">Programados por mês</span><b class="num br">{{progTot}}</b></div>
+    <div style="display: flex; justify-content: flex-end; margin: 4px 0"><button style="display: flex; align-items: center; gap: 7px; font-size: 13px; min-height: 36px" onClick="{{togAglProg}}"><span class="dot {{aglProgOn}}"></span>Aglutinar</button></div>
     <div class="tw"><div class="gr" style="grid-template-columns: {{tProg}}">
      <sc-for list="{{hProg}}" as="h" hint-placeholder-count="5"><div class="th" style="text-align: {{h.al}}">{{h.l}}<span class="rz" onPointerDown="{{h.rz}}"></span></div></sc-for><div class="th"></div>
      <sc-for list="{{progs}}" as="p" hint-placeholder-count="6">
       <span class="el" style="color: #cfd7e2; font-size: 12.5px">{{p.c}}</span><span class="el" style="font-size: 12.5px">{{p.d}}</span><span class="num" style="text-align: right; color: #8696aa; font-size: 12.5px">{{p.dia}}</span><span class="num" style="text-align: right; font-weight: 600; font-size: 12.5px">{{p.v}}</span><span class="el" style="color: {{p.fc}}; font-size: 11.5px">{{p.f}}<br><span style="color: #6b7a8e">{{p.st}}</span></span>
-      <span style="display: flex"><button class="ib" style="width: 30px" aria-label="Editar" onClick="{{p.edit}}">PENCIL</button><button class="ib" style="width: 30px" aria-label="Excluir" onClick="{{p.del}}">XICON</button></span>
+      <span style="display: flex"><sc-if value="{{notAglProg}}" hint-placeholder-val="{{ true }}"><button class="ib" style="width: 30px" aria-label="Editar" onClick="{{p.edit}}">PENCIL</button><button class="ib" style="width: 30px" aria-label="Excluir" onClick="{{p.del}}">XICON</button></sc-if></span>
      </sc-for>
     </div></div>
     <button class="b2" style="width: 100%; margin-top: 12px; color: #3ee0d0" onClick="{{newProg}}">+ Novo gasto programado</button>

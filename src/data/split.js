@@ -9,7 +9,7 @@ export const FAMILY_KEYS = [
 ];
 
 // Preferências de quem está usando (ordem das listas, colunas, filtros): ficam no aparelho.
-export const PREF_KEYS = ['ordParc', 'ordProg', 'credDesc', 'aglut', 'credCard', 'ordOut', 'colW', 'recent', 'infInd', 'infMode', 'open'];
+export const PREF_KEYS = ['ordParc', 'ordProg', 'credDesc', 'aglut', 'aglParc', 'aglProg', 'credCard', 'ordOut', 'colW', 'recent', 'infInd', 'infMode', 'open'];
 
 const pick = (o, keys) => { const r = {}; for (const k of keys) if (o[k] !== undefined) r[k] = o[k]; return r; };
 
