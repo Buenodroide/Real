@@ -558,6 +558,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
      <div style="display: flex; gap: 10px; align-items: center; margin-top: 10px"><span style="width: 12px; height: 12px; border-radius: 50%; flex: none; background: {{cov.hjC}}"></span><div style="flex: 1; min-width: 0"><div class="mut">Este mês</div><b style="font-size: 15px; color: {{cov.hjC}}">{{cov.hjT}}</b></div></div>
      <div style="display: flex; gap: 10px; align-items: center; margin-top: 10px"><span style="width: 12px; height: 12px; border-radius: 50%; flex: none; background: {{cov.futC}}"></span><div style="flex: 1; min-width: 0"><div class="mut">Próximos 18 meses</div><b style="font-size: 15px; color: {{cov.futC}}">{{cov.futT}}</b></div></div>
      <p class="mut" style="margin: 10px 0 0">{{cov.dica}}</p>
+     <sc-if value="{{cov.redHj}}" hint-placeholder-val="{{ false }}"><button class="b2" style="width: 100%; margin-top: 10px; color: #ff5a5a; border-color: #ff5a5a66" onClick="{{cov.reb}}">Reequilibrar agora (reduzir reservas)</button></sc-if>
      <button style="font-size: 12.5px; color: #3ee0d0; min-height: 32px; margin-top: 4px" onClick="{{cov.detTg}}">{{cov.detT}}</button>
      <sc-if value="{{cov.detOn}}" hint-placeholder-val="{{ false }}">
       <div class="mut" style="margin-top: 4px">Este mês: dinheiro nos bancos menos tudo o que já tem destino.</div>
@@ -608,10 +609,6 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
     <div class="card"><b>Formas de pagamento</b>
      <sc-for list="{{paysCfg}}" as="p" hint-placeholder-count="3"><div class="rw"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{p.col}}"></span><div style="flex: 1"><div>{{p.n}}</div><div class="mut">{{p.meta}}</div></div><button class="ib" aria-label="Editar" onClick="{{p.edit}}">PENCIL</button><button class="ib" aria-label="Excluir" onClick="{{p.del}}">XICON</button></div></sc-for>
      <button style="color: #3ee0d0; font-size: 13px; margin-top: 8px; min-height: 36px" onClick="{{newPay}}">+ Adicionar forma de pagamento</button>
-    </div>
-    <div class="card"><b>Alerta de endividamento</b>
-     <p class="mut" style="margin: 2px 0 8px">Avisar ao abrir o app quando o que sobra no mês ficar abaixo desta porcentagem da soma dos valores mensais (abaixo dela, o orçamento aparece em amarelo, “no limite”):</p>
-     <div style="display: flex; align-items: center; gap: 8px"><input class="in num" inputMode="decimal" aria-label="Porcentagem mínima de sobra" style="width: 90px; text-align: right" value="{{alertPct}}" onChange="{{setAlert}}"><span>%</span></div>
     </div>
     <div class="card"><b>5 categorias favoritas</b><p class="mut" style="margin: 2px 0 4px">{{favCount}}</p>
      <button style="display: flex; align-items: center; gap: 6px; color: #8696aa; font-size: 13px; min-height: 36px" onClick="{{togFav}}">› Escolher categorias</button>
@@ -887,20 +884,28 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
  </div></div>
 </sc-if>
 
-<!-- alerta de endividamento -->
+<!-- alerta: vai faltar dinheiro num mês futuro -->
 <sc-if value="{{showAlert}}" hint-placeholder-val="{{ false }}">
  <div class="ov"><div class="sh" style="border-color: #ef4444">
-  <b class="br" style="font-size: 19px; color: #ff5a5a">Atenção: contenha seus gastos</b>
-  <p style="margin: 8px 0 0; color: #cfd7e2">Depois de separar tudo o que já tem destino, sobra só <b style="color: #ff5a5a">{{cov.pctW}}</b> dos seus valores mensais (já contando as receitas ainda previstas para este mês), abaixo do mínimo de {{cov.lim}}.</p>
-  <p style="margin: 8px 0 0; color: #cfd7e2">Você está perto de passar do orçamento. Sobra hoje, sem essas receitas: <b class="num">{{cov.folga}}</b>.</p>
-  <sc-if value="{{hasAg}}" hint-placeholder-val="{{ true }}">
-   <div style="margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #f5b94214; border: 1px solid #f5b94266">
-    <b style="color: #f5b942; font-size: 13px">Ainda com previsão de entrar neste mês ({{agTot}})</b>
-    <sc-for list="{{agL}}" as="x" hint-placeholder-count="1"><div style="display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding-top: 5px"><span>{{x.n}} <span class="mut">· {{x.q}}</span></span><b class="num">{{x.v}}</b></div></sc-for>
-    <div class="mut" style="font-size: 11.5px; margin-top: 4px">A porcentagem acima já conta com elas. O que sobra só muda quando forem confirmadas.</div>
-   </div>
-  </sc-if>
-  <div class="yn"><button style="background: #161f2b; border: 1px solid #243142" onClick="{{alertSaldo}}">Ver detalhes</button><button style="background: #ef4444; color: #2a0505" onClick="{{alertOk}}">Entendi</button></div>
+  <b class="br" style="font-size: 19px; color: #ff5a5a">Vai faltar dinheiro em {{alertM}}</b>
+  <p style="margin: 8px 0 0; color: #cfd7e2">Pelo que está planejado, em {{alertM}} faltam <b class="num" style="color: #ff5a5a">{{alertF}}</b> para pagar tudo. Ajuste antes: reduza valores planejados, despesas anuais ou parcelas.</p>
+  <div class="yn"><button style="background: #161f2b; border: 1px solid #243142" onClick="{{alertProj}}">Ver a Projeção</button><button style="background: #ef4444; color: #2a0505" onClick="{{alertOk}}">Entendi</button></div>
+ </div></div>
+</sc-if>
+
+<!-- reequilíbrio: orçamento negativo neste mês -->
+<sc-if value="{{showReb}}" hint-placeholder-val="{{ false }}">
+ <div class="ov"><div class="sh" style="border-color: #ef4444">
+  <b class="br" style="font-size: 19px; color: #ff5a5a">Orçamento negativo</b>
+  <p style="margin: 6px 0 0; color: #cfd7e2">Você prometeu <b class="num" style="color: #ff5a5a">{{rebNeed}}</b> a mais do que tem e vai receber neste mês. Reduza reservas para reequilibrar.</p>
+  <div style="display: flex; align-items: baseline; gap: 8px; margin-top: 8px"><span class="mut">Falta reduzir</span><b class="num br" style="font-size: 20px; color: {{rebFc}}">{{rebFalta}}</b></div>
+  <div style="display: flex; gap: 8px; margin-top: 8px"><button class="b2" style="flex: 1; color: #3ee0d0" onClick="{{rebTot}}">Proporcional (todas)</button><button class="b2" style="flex: 1; color: #3ee0d0" onClick="{{rebSelB}}">Proporcional (marcadas)</button></div>
+  <p class="mut" style="margin: 6px 0 0">Para usar só algumas reservas, marque as bolinhas delas e toque em “Proporcional (marcadas)”. Também dá para digitar os valores.</p>
+  <div class="card"><sc-for list="{{rebL}}" as="r" hint-placeholder-count="4"><div class="rw"><button aria-label="Marcar reserva" style="display: flex; align-items: center; min-height: 38px" onClick="{{r.tg}}"><span class="dot {{r.on}}"></span></button><span style="flex: 1; min-width: 0"><span class="el" style="display: block">{{r.n}}</span><span style="font-size: 11px; color: #4ade80">{{r.cap}}</span></span><input class="in num" inputMode="decimal" placeholder="0" aria-label="Reduzir" style="width: 96px; height: 38px; text-align: right" value="{{r.val}}" onChange="{{r.ch}}"></div></sc-for></div>
+  <sc-if value="{{rebPouco}}" hint-placeholder-val="{{ false }}"><p style="margin: 8px 0 0; font-size: 12.5px; color: #f5b942">{{rebPoucoT}}</p></sc-if>
+  <sc-if value="{{rebOk}}" hint-placeholder-val="{{ false }}"><button class="go" style="width: 100%; margin-top: 12px" onClick="{{rebGo}}">Reduzir reservas</button></sc-if>
+  <sc-if value="{{rebNo}}" hint-placeholder-val="{{ true }}"><button class="b2" style="width: 100%; margin-top: 12px; opacity: .55" onClick="{{rebGo}}">Reduzir reservas (complete o valor)</button></sc-if>
+  <button style="display: block; width: 100%; margin-top: 12px; font-size: 12.5px; color: #8696aa; text-decoration: underline; min-height: 36px" onClick="{{rebKeep}}">Continuar negativo por enquanto</button>
  </div></div>
 </sc-if>
 

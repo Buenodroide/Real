@@ -574,14 +574,14 @@ class Component extends DCLogic {
   const fmtP=x=>x.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
   const cov={nec:brl(CV.P),folga:brl(CV.folga),pct:fmtP(CV.pct),pctW:fmtP(AL.pctW),lim:lim+'%',col:low?'#ff5a5a':'#22c55e',
    rows:[['Saldo atual nas instituições',CV.saldo],['− Reservas acumuladas (negativas contam zero)',-CV.R],['− Disponível ainda a gastar no mês'+(CV.pp?' (inclui '+brl(CV.ppD)+' de programados a pagar)':''),-CV.D],['− Faturas fechadas ainda não pagas',-CV.Fa],['− Fatura aberta (compras no cartão até hoje)',-CV.Fp]].concat(CV.Ce?[['− Parcelas futuras de compras estornadas (já cobertas pelo crédito na fatura)',-CV.Ce]]:[]).map(r=>({l:r[0],v:brl(r[1])})),
-   ...(()=>{if(S.pg!=='saldo')return {};const agV=sumBy(AL.ag,o=>o.net),hj=CV.folga+agV,lv=Math.round(CV.P*lim/100),G='#22c55e',Y='#f5b942',Rd='#ff5a5a';
-    const hjC=hj<0?Rd:hj<lv?Y:G,hjT=hj<0?'Acima do orçamento: faltam '+brl(-hj):hj<lv?'No limite: sobram só '+brl(hj):'Dentro do orçamento: sobram '+brl(hj);
-    const FF=folgaFut(S,DA),w=FF.min,futC=FF.neg?Rd:w.folga<lv?Y:G,futT=FF.neg?'Vai faltar dinheiro a partir de '+ml(FF.neg.m):w.folga<lv?'Apertado em '+ml(w.m)+': sobram só '+brl(w.folga):'Saudável: sobra dinheiro em todos os meses';
-    const worst=[hjC,futC].indexOf(Rd)>=0?Rd:[hjC,futC].indexOf(Y)>=0?Y:G;
-    return {col:worst,hjC,hjT,hjV:brl(Math.abs(hj)),hjL:hj<0?'Falta este mês':'Sobra este mês',futC,futT,
-     dica:worst===Rd?'Seus planos passam do que você tem ou vai receber. Reduza valores planejados, despesas anuais ou parcelas para voltar ao verde.':worst===Y?'Sobra pouco. Evite assumir novos compromissos por enquanto.':'Tudo certo: seus gastos e planos cabem no que você tem e vai receber.',
-     rows:[['Dinheiro nos bancos',CV.saldo]].concat(agV?[['+ Receitas ainda previstas este mês',agV]]:[],[['− Reservas das categorias',-CV.R],['− Disponível ainda a gastar no mês',-CV.D],['− Faturas dos cartões',-(CV.Fa+CV.Fp)]],CV.Ce?[['− Parcelas já cobertas por estorno',-CV.Ce]]:[]).map(r=>({l:r[0],v:brl(r[1])})),
-     futRows:FF.pv.map(r=>({m:ml(r.m),v:(r.folga<0?'falta ':'sobra ')+brl(Math.abs(r.folga)),c:r.folga<0?Rd:r.folga<lv?Y:'#9aa8ba'})),
+   ...(()=>{if(S.pg!=='saldo')return {};const hj=AL.hj,G='#22c55e',Rd='#ff5a5a',FF=AL.FF;
+    const hjC=hj<0?Rd:G,hjT=hj<0?'Acima do orçamento: faltam '+brl(-hj):'Dentro do orçamento'+(hj>0?': sobram '+brl(hj)+' sem destino':'');
+    const futC=FF.neg?Rd:G,futT=FF.neg?'Vai faltar dinheiro a partir de '+ml(FF.neg.m):'Saudável: os planos cabem em todos os meses';
+    const worst=hj<0||FF.neg?Rd:G;
+    return {col:worst,hjC,hjT,hjV:brl(Math.abs(hj)),hjL:hj<0?'Falta este mês':'Sobra este mês (sem destino)',futC,futT,redHj:hj<0,reb:()=>this.setState({rebOpen:true,rebV:{},rebSel:{}}),
+     dica:hj<0?'Você prometeu mais do que tem. Reduza reservas para reequilibrar.':FF.neg?'Seus planos passam do que você vai receber. Reduza valores planejados, despesas anuais ou parcelas antes de '+ml(FF.neg.m)+'.':'Tudo certo: seus gastos e planos cabem no que você tem e vai receber.',
+     rows:[['Dinheiro nos bancos',CV.saldo]].concat(AL.agV?[['+ Receitas ainda previstas este mês',AL.agV]]:[],[['− Reservas das categorias',-CV.R],['− Disponível ainda a gastar no mês',-CV.D],['− Faturas dos cartões',-(CV.Fa+CV.Fp)]],CV.Ce?[['− Parcelas já cobertas por estorno',-CV.Ce]]:[]).map(r=>({l:r[0],v:brl(r[1])})),
+     futRows:FF.pv.map(r=>({m:ml(r.m),v:(r.folga<0?'falta ':'sobra ')+brl(Math.abs(r.folga)),c:r.folga<0?Rd:'#9aa8ba'})),
      detOn:!!S.covDet,detT:S.covDet?'Ocultar detalhes':'Ver detalhes',detTg:()=>this.setState({covDet:!S.covDet}),goProj:()=>this.setState({pg:'proj'})}})()};
   const agL=AL.ag.map(o=>({n:o.x.n,v:brl(o.v),q:ddmm(o.exp)+(o.k==='e'&&o.net!==o.v?' · '+brl(o.net)+' livres':'')}));
   const waitUntil=addDays(wS(S,M),15);
@@ -594,9 +594,12 @@ class Component extends DCLogic {
    ch:e=>{const v=e.target.value;this.setState({rnvL:v})},sim:()=>{if(!S.rnvL)this.state.rnvL=String(RN.L1+12);this.rnvOk(false)},nao:()=>this.rnvOk(true)}:{opts:[]};
   this._pergunta=showRec||showCov||showLem||showRnv;
   const over=allocN-rd,showPdef=app&&over>0&&!S.modal&&!showRec&&!showCov&&!showLem&&['lancar','padrao','rd','extras','xdist'].indexOf(pg)<0;
-  const showAlert=app&&S.alertOn&&AL.show&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef;
+  // orçamento negativo neste mês: reequilibrar reduzindo reservas (dá para continuar negativo; volta a pedir no dia seguinte ou se piorar)
+  const rebNeed=Math.max(0,-AL.hj),rebAcked=S.rebAck&&S.rebAck.d===S.today&&rebNeed<=S.rebAck.need;
+  const showReb=app&&rebNeed>0&&(S.rebOpen||!rebAcked)&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef;
+  const showAlert=app&&S.alertOn&&!!AL.fut&&!showReb&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef;
   const planDue=app?PO.find(o=>o.dt<S.today&&!(S.planSn&&S.planSn[o.k+o.x.id+(o.Y||'')]>=S.today)):null;
-  const showPlan=!!planDue&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef&&!showAlert&&pg!=='lancar';
+  const showPlan=!!planDue&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef&&!showAlert&&!showReb&&pg!=='lancar';
   let covV={secs:[],falta:'',canGo:false,noGo:true,debt:false,debtTxt:'',cancel:false,title:''};
   if(showCov){const m=CM;const secs=m.defs.map(x=>{const c=catBy(S,x.c),tot=sumBy(m.srcs.map(s=>s.id).concat(['free']),s=>m.val(x.c,s)),f=x.need-tot;
     const mk=(src,n,capV)=>{const usedO=m.used(src)-m.val(x.c,src),left=capV-usedO,v=m.val(x.c,src),overC=m.used(src)>capV;let warn='';
@@ -781,7 +784,13 @@ class Component extends DCLogic {
    showCov,covV,covGo:()=>this.covOk(false),covDebt:()=>this.covOk(true),covCancel:()=>set({modal:'lconf',covPend:null,covVal:{},covSel:{}}),
    showPdef,pdefTxt:'Seu orçamento supera sua renda mensal em '+brl(Math.max(0,over))+'.',pdefSub:'Os valores mensais das categorias somam '+brl(allocN)+' e sua renda mensal considerada é '+brl(rd)+'. O orçamento não pode passar da renda: reduza as categorias no Padrão (ou corrija as receitas, se estiverem erradas). Até lá, só Lançar, Padrão e Receitas ficam disponíveis.',
    pdefFix:()=>set({pg:'padrao'}),pdefOk:()=>set({pg:'rd'}),
-   showAlert,alertOk:()=>set({alertOn:false}),alertSaldo:()=>set({alertOn:false,pg:'saldo'}),
+   showAlert,alertOk:()=>set({alertOn:false}),alertSaldo:()=>set({alertOn:false,pg:'saldo'}),alertM:AL.fut?ml(AL.fut.m):'',alertF:AL.fut?brl(-AL.fut.folga):'',alertProj:()=>set({alertOn:false,pg:'proj'}),
+   showReb,...(()=>{if(!showReb)return {};const m=rebModel(S,DA),V=S.rebV||{},sel=S.rebSel||{},used=sumBy(m.srcs,s=>V[s.c]||0),avail=sumBy(m.srcs,s=>s.cap),falta=Math.max(0,m.need-used),ok=falta===0||used>=avail,nSel=Object.keys(sel).filter(k=>sel[k]).length;
+    return {rebNeed:brl(m.need),rebFalta:brl(falta),rebFc:falta?'#ff5a5a':'#22c55e',rebOk:ok,rebNo:!ok,rebPouco:avail<m.need,rebPoucoT:'Suas reservas somam '+brl(avail)+': mesmo zerando todas, ainda faltam '+brl(m.need-avail)+'.',
+     rebTot:()=>this.setState({rebV:rebFill(m)}),rebSelB:()=>{if(!nSel)return this.toast('Marque as bolinhas das reservas que podem ser reduzidas.');this.setState({rebV:rebFill(m,sel)})},
+     rebL:m.srcs.map(s=>({n:cn(s.c),cap:'reserva '+brl(s.cap),on:sel[s.c]?'on':'',tg:()=>this.setState(x=>({rebSel:Object.assign({},x.rebSel,{[s.c]:!sel[s.c]})})),val:V[s.c]?cStr(V[s.c]):'',ch:e=>{const v=Math.max(0,Math.min(toC(e.target.value),s.cap));this.setState(x=>({rebV:Object.assign({},x.rebV,{[s.c]:v})}))}})),
+     rebGo:()=>{if(!ok)return;const ts=Date.now();this.up(s=>{Object.keys(V).forEach(c=>{if(V[c]>0)put(s,{id:uid('rb'),t:'rini',dt:s.today,c,v:-V[c],d:'Reequilíbrio do orçamento',ts})});s.rebOpen=false;s.rebV=null;s.rebSel=null});this.toast('Reservas reduzidas em '+brl(used)+'.')},
+     rebKeep:()=>this.setState({rebOpen:false,rebV:null,rebSel:null,rebAck:{d:S.today,need:m.need}})}})(),
    showPlan,planTxt:planDue?'“'+planDue.x.d+'” estava previsto para '+ddmm(planDue.dt)+'. Aconteceu?':'',planYes:()=>planDue&&this.realizar(planDue),planNo:()=>{const k=planDue.k+planDue.x.id+(planDue.Y||'');this.up(s=>{s.planSn=s.planSn||{};s.planSn[k]=addDays(s.today,7)})},
    mEstp:S.modal==='estp',estpN:S.estp?(S.parcs.find(q=>q.id===S.estp.id)||{}).d:'',estA:S.estp&&S.estp.opt==='A'?'sel':'',estB:S.estp&&S.estp.opt==='B'?'sel':'',pickA:()=>this.setState(s=>({estp:Object.assign({},s.estp,{opt:'A'})})),pickB:()=>this.setState(s=>({estp:Object.assign({},s.estp,{opt:'B'})})),estpOk:()=>this.estParcOk(),
    mImp:S.modal==='imp',impV:(()=>{const r=S.imp;if(!r)return {res:[],plan:[],hist:'',estF:[],hasEstF:false,estFT:'',disp:[],hasDisp:false,dispQ:'',fat:[],hasFat:false,histNeg:'',histSub:'',fora:'',hasFora:false,err:'',hasErr:false};const g={};r.hist.forEach(x=>{g[x.n]=(g[x.n]||0)+1});

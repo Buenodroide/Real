@@ -181,10 +181,14 @@ function cover(S,DA){DA=DA||der(S);const M=M0(S);const saldo=sumBy(S.banks,b=>ba
  let Fa=0,Fp=0;allCards(S).forEach(cd=>{const s=cardSt(S,cd);Fa+=s.Fa;Fp+=s.Fp});
  const Ce=estBFut(S),P=sumBy(S.cats,c=>c.v),folga=saldo-R-D-Fa-Fp-Ce,pct=P>0?folga/P*100:100;
  return {saldo,R,D,Fa,Fp,Ce,pp,ppD,ppR:pp-ppD,P,folga,pct}}
-function alertSt(S,DA){const CV=cover(S,DA),M=M0(S),ag=aguard(S),wait=S.today<addDays(wS(S,M),15),lim=+S.alertPct;
- const agV=sumBy(ag,o=>o.net);
- if(wait)return {show:!ag.length&&CV.pct<lim,wait:true,ag,agV,CV,pctW:CV.pct};
- const pctW=CV.P>0?(CV.folga+agV)/CV.P*100:100;return {show:pctW<lim,wait:false,ag,agV,CV,pctW}}
+// saúde do orçamento: este mês (dinheiro nos bancos + receitas ainda previstas − tudo o que já tem destino) e os próximos 18 meses
+function alertSt(S,DA){DA=DA||der(S);const CV=cover(S,DA),ag=aguard(S),agV=sumBy(ag,o=>o.net),hj=CV.folga+agV,FF=folgaFut(S,DA),now=hj<0,fut=!now&&FF.neg?FF.neg:null;
+ return {CV,ag,agV,hj,FF,now,fut,show:now||!!fut,wait:false,pctW:CV.P>0?hj/CV.P*100:100}}
+// reequilíbrio: de quais reservas sai o que falta (proporcional a todas ou só às marcadas); nunca passa do que cada reserva tem
+function rebModel(S,DA){DA=DA||der(S);const A=alertSt(S,DA),need=Math.max(0,-A.hj);
+ const srcs=S.cats.filter(c=>DA[c.id].R>0).map(c=>({c:c.id,cap:DA[c.id].R})).sort((a,b)=>b.cap-a.cap);return {need,srcs,A}}
+function rebFill(m,sel){const L=sel?m.srcs.filter(s=>sel[s.c]):m.srcs,tot=sumBy(L,s=>s.cap),take=Math.min(m.need,tot),V={};let acc=0;
+ L.forEach((s,i)=>{const v=i===L.length-1?take-acc:Math.floor(take*s.cap/(tot||1));if(v>0){V[s.c]=Math.min(v,s.cap);acc+=V[s.c]}});return V}
 // renda considerada no orçamento: receitas mensais + (receitas anuais − parte já destinada) ÷ 12
 const renda=S=>sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+Math.round(sumBy(S.extras,e=>e.v-xDest(e))/12);
 // categorias com valor mensal em porcentagem da renda do mês:
