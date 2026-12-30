@@ -1042,7 +1042,7 @@ class Component extends DCLogic {
   // orçamento negativo neste mês: reequilibrar reduzindo reservas (dá para continuar negativo; volta a pedir no dia seguinte ou se piorar)
   const rebNeed=Math.max(0,-AL.hj),rebAcked=S.rebAck&&S.rebAck.d===S.today&&rebNeed<=S.rebAck.need;
   const showReb=app&&rebNeed>0&&(S.rebOpen||!rebAcked&&S.onbDt!==S.today)&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef;
-  const showAlert=app&&S.alertOn&&!!AL.fut&&!showReb&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef;
+  const showAlert=app&&S.alertOn&&S.onbDt!==S.today&&!!AL.fut&&!showReb&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef;
   const planDue=app?PO.find(o=>o.dt<S.today&&!(S.planSn&&S.planSn[o.k+o.x.id+(o.Y||'')]>=S.today)):null;
   const showPlan=!!planDue&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef&&!showAlert&&!showReb&&pg!=='lancar';
   let covV={secs:[],falta:'',canGo:false,noGo:true,debt:false,debtTxt:'',cancel:false,title:''};
