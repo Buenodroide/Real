@@ -93,7 +93,7 @@ async function aceitarConviteComoMembro(email, nome) {
   await p.goto(em.link);
   await p.getByText('Crie sua senha').waitFor();
   await p.getByLabel('Nova senha', { exact: true }).fill(SENHA);
-  await p.getByLabel('Repita a nova senha', { exact: true }).fill(SENHA);
+  await p.getByLabel('Digite a senha de novo', { exact: true }).fill(SENHA);
   await p.getByRole('button', { name: 'Salvar senha' }).click();
   await p.getByText('Boas-vindas ao Real').waitFor();
   await p.getByLabel('Seu nome').fill(nome);
@@ -159,11 +159,11 @@ try {
   await pt.goto(await linkDeConvite('titular1@exemplo.com'));
   await pt.getByText('Crie sua senha').waitFor();
   await pt.getByLabel('Nova senha', { exact: true }).fill('fraca');
-  await pt.getByLabel('Repita a nova senha', { exact: true }).fill('fraca');
+  await pt.getByLabel('Digite a senha de novo', { exact: true }).fill('fraca');
   await pt.getByRole('button', { name: 'Salvar senha' }).click();
   await toast(pt, /pelo menos 10 caracteres/);
   await pt.getByLabel('Nova senha', { exact: true }).fill(SENHA);
-  await pt.getByLabel('Repita a nova senha', { exact: true }).fill(SENHA);
+  await pt.getByLabel('Digite a senha de novo', { exact: true }).fill(SENHA);
   await pt.getByRole('button', { name: 'Salvar senha' }).click();
   await pt.getByText('Boas-vindas ao Real').waitFor();
   await pt.getByLabel('Nome da família').fill('Família Teste');
@@ -232,7 +232,7 @@ try {
   await pr.goto(link);
   await pr.getByText('Crie uma nova senha').waitFor();
   await pr.getByLabel('Nova senha', { exact: true }).fill('Outra-Senha-456');
-  await pr.getByLabel('Repita a nova senha', { exact: true }).fill('Outra-Senha-456');
+  await pr.getByLabel('Digite a senha de novo', { exact: true }).fill('Outra-Senha-456');
   await pr.getByRole('button', { name: 'Salvar senha' }).click();
   await pr.getByRole('button', { name: 'Lançar' }).first().waitFor({ timeout: 20000 });
   const p2 = await pagina('editor-nova-senha');

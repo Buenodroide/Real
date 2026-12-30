@@ -18,9 +18,10 @@ const Shell = ({ children }) => h('div', { class: 'app', style: 'min-height:100v
       h('span', { class: 'br', style: 'font-size:24px' }, 'Real')),
     children));
 
-const Field = ({ label, type = 'text', value, onInput, auto, inputMode }) => h('label', null,
+const Field = ({ label, type = 'text', value, onInput, auto, inputMode, semColar }) => h('label', null,
   h('span', { class: 'lbl2' }, label),
-  h('input', { class: 'inp', type, value, autocomplete: auto, inputMode, onInput: (e) => onInput(e.target.value) }));
+  h('input', { class: 'inp', type, value, autocomplete: auto, inputMode, onInput: (e) => onInput(e.target.value),
+    onPaste: semColar ? (e) => e.preventDefault() : undefined, onDrop: semColar ? (e) => e.preventDefault() : undefined }));
 
 const Msg = ({ err, ok }) => (err ? h('p', { role: 'alert', style: 'color:#ff6b6b;margin:12px 0 0;font-size:13px' }, err)
   : ok ? h('p', { role: 'status', style: 'color:#3ee0d0;margin:12px 0 0;font-size:13px' }, ok) : null);
@@ -96,6 +97,7 @@ export function Esqueci({ auth, onVoltar }) {
 export function NovaSenha({ auth, titulo, texto, onPronto }) {
   const [s1, set1] = useState('');
   const [s2, set2] = useState('');
+  const [ver, setVer] = useState(false);
   const a = useAcao();
   const go = (e) => {
     e.preventDefault();
@@ -107,9 +109,14 @@ export function NovaSenha({ auth, titulo, texto, onPronto }) {
   return h(Shell, null, h('form', { class: 'card', onSubmit: go },
     h('b', { style: 'font-size:17px' }, titulo || 'Crie uma nova senha'),
     texto ? h('p', { class: 'mut', style: 'margin:4px 0 0' }, texto) : null,
-    h(Field, { label: 'Nova senha', type: 'password', value: s1, onInput: set1, auto: 'new-password' }),
-    h(Field, { label: 'Repita a nova senha', type: 'password', value: s2, onInput: set2, auto: 'new-password' }),
-    h('p', { class: 'mut', style: 'margin:8px 0 0' }, 'Pelo menos 10 caracteres, com letras maiúsculas, minúsculas e números.'),
+    h('p', { role: 'note', style: 'margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#2a2008;border:1px solid #f5b94266;color:#f5d58a;font-size:13px;line-height:1.45' },
+      h('b', null, 'Digite uma senha que você vá lembrar. '),
+      'Não use a “senha sugerida” ou “senha forte” que o navegador ou o celular oferece: ela fica guardada só neste navegador e você não consegue entrar pelo app em outro lugar.'),
+    h(Field, { label: 'Nova senha', type: ver ? 'text' : 'password', value: s1, onInput: set1, auto: 'new-password' }),
+    h(Field, { label: 'Digite a senha de novo', type: ver ? 'text' : 'password', value: s2, onInput: set2, auto: 'off', semColar: true }),
+    h('button', { type: 'button', onClick: () => setVer(!ver), style: 'display:flex;align-items:center;gap:9px;margin-top:10px;font-size:13.5px;min-height:32px' },
+      h('span', { class: 'dot' + (ver ? ' on' : '') }), 'Mostrar a senha'),
+    h('p', { class: 'mut', style: 'margin:8px 0 0' }, 'Pelo menos 10 caracteres, com letras maiúsculas, minúsculas e números. A segunda vez precisa ser digitada (não dá para colar).'),
     h(Msg, a),
     h('button', { class: 'go', disabled: a.busy || !s1 || !s2 }, a.busy ? 'Salvando…' : 'Salvar senha')));
 }
