@@ -645,7 +645,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
     <button class="b2" style="width: 100%; margin-top: 8px" onClick="{{redo}}">Refazer configuração inicial</button>
    </sc-if>
 
-   <!-- RATEIO DE GASTOS -->
+   <!-- MOM -->
    <sc-if value="{{pRat}}" hint-placeholder-val="{{ false }}">
     <div class="card"><b>Link para preenchimento</b>
      <div style="display: flex; gap: 8px; align-items: center; margin-top: 6px"><span class="el num" style="flex: 1; font-size: 13px; color: #cfd7e2">{{rat.url}}</span><button class="b2" style="flex: none; height: 34px; color: #3ee0d0" onClick="{{rat.copy}}">Copiar</button></div>
@@ -655,13 +655,13 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
      <sc-if value="{{rat.canExt}}" hint-placeholder-val="{{ false }}"><button class="b2" style="width: 100%; margin-top: 10px; background: #22c55e; color: #0a0e14; border-color: #22c55e; font-weight: 700" onClick="{{rat.ext}}">Extrair respostas</button></sc-if>
     </div>
     <div class="card"><b>Novo envio</b>
-     <p class="mut" style="margin: 2px 0 6px">Último gasto enviado e extraído: <b style="color: #cfd7e2">{{rat.last}}</b>. Cole a lista copiada da fatura no site do banco, a partir do gasto seguinte.</p>
-     <textarea class="inp" style="height: 120px; padding: 10px 12px; font-size: 14px" placeholder="Cole aqui o texto copiado da fatura" aria-label="Texto da fatura" value="{{rat.txt}}" onChange="{{rat.setTxt}}"></textarea>
+     <p class="mut" style="margin: 2px 0 6px">Último gasto enviado e extraído: <b style="color: #cfd7e2">{{rat.last}}</b>. Copie de uma vez todos os gastos da fatura no site do banco, a partir do gasto seguinte, e cole aqui. O app separa cada um.</p>
+     <textarea class="inp" style="height: 220px; padding: 10px 12px; font-size: 14px" placeholder="Cole aqui o texto copiado da fatura" aria-label="Texto da fatura" value="{{rat.txt}}" onChange="{{rat.setTxt}}"></textarea>
      <button class="b2" style="width: 100%; margin-top: 8px; color: #3ee0d0" onClick="{{rat.ler}}">Ler texto</button>
      <sc-if value="{{rat.hasPrev}}" hint-placeholder-val="{{ false }}">
       <p class="mut" style="margin: 10px 0 4px">{{rat.nSel}}. Gastos já enviados antes vêm desmarcados.</p>
       <sc-for list="{{rat.prev}}" as="x" hint-placeholder-count="3"><button class="rw" style="width: 100%; text-align: left; min-height: 44px; gap: 9px" onClick="{{x.tg}}"><span class="dot {{x.on}}"></span><span class="num mut" style="flex: none">{{x.dm}}</span><span style="flex: 1; min-width: 0"><span class="el" style="display: block">{{x.d}}</span><sc-if value="{{x.dup}}" hint-placeholder-val="{{ false }}"><span style="display: block; font-size: 11px; color: #f5b942">já enviado</span></sc-if></span><b class="num">{{x.v}}</b></button></sc-for>
-      <button class="b2" style="width: 100%; margin-top: 10px; background: #22c55e; color: #0a0e14; border-color: #22c55e; font-weight: 700" onClick="{{rat.enviar}}">Enviar para o link</button>
+      <button class="b2" style="width: 100%; margin-top: 10px; background: #22c55e; color: #0a0e14; border-color: #22c55e; font-weight: 700" onClick="{{rat.enviar}}">{{rat.envT}}</button>
      </sc-if>
     </div>
     <div class="card"><b>Configuração</b>
@@ -678,9 +678,9 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
    <sc-if value="{{tAdmin}}" hint-placeholder-val="{{ false }}">
     <div style="padding: 10px 14px; border-radius: 14px; background: #3ee0d012; border: 1px solid #3ee0d040; font-size: 13px; color: #cfd7e2">Área visível só para você, administrador da plataforma. O acesso exige a verificação em duas etapas (Google Authenticator). Aqui você vê quem usa o app e quando, mas <b>não vê os dados financeiros</b> das famílias.</div>
 
-    <div class="card"><b>Rateio de gastos</b>
-     <p class="mut" style="margin: 2px 0 8px">Cole os gastos do cartão adicional, mande o link para a pessoa escolher as categorias (até 3 por gasto) e extraia as respostas como compras no cartão.</p>
-     <button class="b2" style="width: 100%; color: #3ee0d0" onClick="{{goRat}}">Abrir rateio de gastos</button>
+    <div class="card"><b>MOM</b>
+     <p class="mut" style="margin: 2px 0 8px">Cole de uma vez os gastos do cartão adicional, mande o link para a pessoa escolher as categorias (até 3 por gasto) e extraia as respostas como compras no cartão.</p>
+     <button class="b2" style="width: 100%; color: #3ee0d0" onClick="{{goRat}}">Abrir MOM</button>
     </div>
 
     <div class="card"><b>Importar dados</b>
@@ -1007,7 +1007,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
 <!-- rateio: o que a pessoa vê no link (simulação) -->
 <sc-if value="{{ratFillOn}}" hint-placeholder-val="{{ false }}">
  <div class="ov" style="background: #0a0e14"><div class="sh" style="max-height: 100%">
-  <b class="br" style="font-size: 18px">Rateio de gastos</b>
+  <b class="br" style="font-size: 18px">MOM</b>
   <p class="mut" style="margin: 2px 0 8px">Escolha até 3 categorias para cada gasto. O valor é dividido em partes iguais entre as categorias escolhidas.</p>
   <sc-for list="{{ratFI}}" as="it" hint-placeholder-count="3"><div class="card">
    <div style="display: flex; gap: 8px"><b style="flex: 1; font-size: 13.5px">{{it.t}}</b><span class="num" style="color: {{it.nc}}; font-size: 12px">{{it.n}}</span></div>
