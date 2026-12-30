@@ -273,7 +273,7 @@ function demoSp(S,c,k,Mn){Mn=Mn!=null?Mn:M0(S);if(k<2024*12)return 0;const tipo=
 // fora: receitas, transferências e coberturas entre reservas, faturas pagas, ajustes de saldo, reservas iniciais.
 function spendX(S){const out={},add=(c,k,v,w)=>{if(!c)return;const o=(out[c]=out[c]||{}),z=(o[k]=o[k]||{h:0,x:0});z[w]+=v};
  // meses cobertos pelo histórico importado (S.histAte): valem só os valores importados, não os registros do Real
- S.led.forEach(e=>{if(S.histAte!=null&&!e.hist&&(e.t==='buy'||e.t==='est')&&kOf(e.dt)<=S.histAte)return;if(e.t==='buy')add(e.c,kOf(e.dt),e.v,/^(parc|prog):/.test(e.id||'')||e.pl?'x':'h');
+ S.led.forEach(e=>{if(e.aj)return;if(S.histAte!=null&&!e.hist&&(e.t==='buy'||e.t==='est')&&kOf(e.dt)<=S.histAte)return;if(e.t==='buy')add(e.c,kOf(e.dt),e.v,/^(parc|prog):/.test(e.id||'')||e.pl?'x':'h');
   else if(e.t==='est'&&e.c){let dt=e.dt,w='h';const m=/^est:parc:(\w+):(\d+)$/.exec(e.id||'');if(m){w='x';const p=S.parcs.find(x=>x.id===m[1]);if(p)dt=addMonths(p.dt,+m[2])}add(e.c,kOf(dt),-e.v,w)}});
  if(S.infDemo){const ks=kOf(S.since),fr=(+S.since.slice(8,10)-1)/lastD(ks),Mn=M0(S);
   S.cats.forEach(c=>{const it=infItem(S,c.id)||'geral',kr=2026*12+10;
@@ -322,7 +322,7 @@ function anCmp(b,a,pi){const d=a-b,o={b,a,d,nom:b>0?(a/b-1)*100:null,stable:b>0?
 // histórico de gastos habituais da categoria: últimos 12 meses completos
 function habEst(S,c,X){X=X||spendX(S);const ks=[],k1=kOf(S.today)-1;for(let k=k1;k>k1-36&&ks.length<12;k--)if(mFull(S,k))ks.push(k);
  const H=k=>((X[c.id]||{})[k]||{h:0}).h,n=ks.length,M=M0(S);
- const now=sumBy(S.led.filter(e=>e.c===c.id&&mOf(S,e.dt)===M&&((e.t==='buy'&&!/^(parc|prog):/.test(e.id)&&!e.pl)||(e.t==='est'&&!/^est:parc:/.test(e.id||'')))),e=>e.t==='est'?-e.v:e.v);
+ const now=sumBy(S.led.filter(e=>e.c===c.id&&!e.aj&&mOf(S,e.dt)===M&&((e.t==='buy'&&!/^(parc|prog):/.test(e.id)&&!e.pl)||(e.t==='est'&&!/^est:parc:/.test(e.id||'')))),e=>e.t==='est'?-e.v:e.v);
  // sem histórico: categoria com cofrinho (intenção de acumular) só gasta o que está registrado como compromisso
  if(!n)return {n:0,avg:c.auto?0:Math.max(0,c.vn-progMonth(S,c.id,M+1)),moy:null,now,pre:true,fb:true};
  const avg=sumBy(ks,H)/n;let moy=null;const tot=sumBy(ks,H);

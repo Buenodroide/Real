@@ -432,4 +432,14 @@ let c=mk();
  const nc=a=>new Set(a.map(x=>x.c)).size,num=s=>toC(String(s).replace('R$','').trim());
  ok('37a. Aglutinar Parcelas: uma linha por categoria, mesma soma das parcelas, sem editar/estornar',v1.parcs.length===nc(v0.parcs)&&sumBy(v1.parcs,x=>num(x.v))===sumBy(v0.parcs,x=>num(x.v))&&v1.parcs.every(x=>x.ag)&&v1.notAglParc===false,v0.parcs.length+' → '+v1.parcs.length+' linhas');
  ok('37b. Aglutinar Programados: uma linha por categoria e mesma soma',v1.progs.length===nc(v0.progs)&&sumBy(v1.progs,x=>num(x.v))===sumBy(v0.progs,x=>num(x.v))&&v1.notAglProg===false,v0.progs.length+' → '+v1.progs.length+' linhas')}
+// ===== 38. Importar: disponível do mês =====
+{const c=mk();c.props.eu={family_name:'Família Exemplo',role:'titular'};c.state.rec=false;c.state.infDemo=false;coverAll(c);const S=c.state,[a,b,d]=S.cats;
+ c.up(s=>{s.led.push({id:'tst:over',t:'buy',dt:s.today,c:d.id,v:der(s)[d.id].P+5000,d:'teste'})});
+ const D0=der(c.state),B0=sumBy(c.state.banks,x=>bankBal(c.state,x.id).tot),SP0=JSON.stringify(spendCM(c.state));
+ c.impPrev({real_import:1,zerar_disponivel_nao_informado:true,categorias:[{n:a.n,disponivel:'123,45'},{n:b.n,disponivel:D0[b.id].P/100+500},{n:d.n,disponivel:10}]});const r=c.state.imp;c.impOk();const D1=der(c.state);
+ ok('38a. O disponível passa a ser o informado (inclusive acima do planejado)',D1[a.id].D===12345&&D1[b.id].D===D0[b.id].P+50000);
+ ok('38b. As não informadas ficam com zero quando o arquivo pede',c.state.cats.slice(3).every(x=>D1[x.id].D===0)&&r.disp.length>=3);
+ ok('38c. Reservas, bancos e Análise de gastos não mudam (inclusive categoria que estava estourada)',c.state.cats.every(x=>D1[x.id].R===D0[x.id].R)&&D1[d.id].D===1000&&sumBy(c.state.banks,x=>bankBal(c.state,x.id).tot)===B0&&JSON.stringify(spendCM(c.state))===SP0);
+ c.impPrev({real_import:1,categorias:[{n:a.n,disponivel:200}]});c.impOk();
+ ok('38d. Reimportar ajusta de novo para o valor informado',der(c.state)[a.id].D===20000)}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;
