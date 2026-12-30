@@ -189,7 +189,7 @@ try {
 
   passo('editor aceita, lança, e o titular vê a mudança');
   await pt.getByRole('button', { name: 'Plano $' }).first().click();
-  const totD = () => pt.getByText('D disponível', { exact: true }).first().locator('xpath=following-sibling::b').innerText();
+  const totD = () => pt.getByText('Disponível', { exact: true }).first().locator('xpath=following-sibling::b').innerText();
   const num = s => +s.replace(/\./g, '').replace(',', '.');
   const d0 = num(await totD());
   const pe = await aceitarConviteComoMembro('editor1@exemplo.com', 'Edu');
