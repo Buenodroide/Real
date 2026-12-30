@@ -442,4 +442,21 @@ let c=mk();
  ok('38c. Reservas, bancos e Análise de gastos não mudam (inclusive categoria que estava estourada)',c.state.cats.every(x=>D1[x.id].R===D0[x.id].R)&&D1[d.id].D===1000&&sumBy(c.state.banks,x=>bankBal(c.state,x.id).tot)===B0&&JSON.stringify(spendCM(c.state))===SP0);
  c.impPrev({real_import:1,categorias:[{n:a.n,disponivel:200}]});c.impOk();
  ok('38d. Reimportar ajusta de novo para o valor informado',der(c.state)[a.id].D===20000)}
+// ===== 39. Fatura aberta com previstas, excluir parcelamento e estorno indevido =====
+{const c=mk();c.props.eu={family_name:'Família Exemplo',role:'titular'};c.state.rec=false;coverAll(c);const cd=allCards(c.state)[0],cat=c.state.cats[2];
+ const T=c.state.today,K=kClose(cd,T);let dt=addDays(T,1);while(kClose(cd,dt)!==K||dt.slice(8)>'28')dt=addDays(dt,1);
+ const base=c.renderVals().credTot,id='pt1';c.up(s=>{s.parcs.push({id,d:'Teste prevista',c:cat.id,card:cd.id,v:30000,n:3,dt})});
+ const v=c.renderVals();
+ ok('39a. Fatura aberta soma a parcela que ainda vai cair nela (marcada como prevista)',toC(v.credTot.replace('R$','').trim())===toC(base.replace('R$','').trim())+10000&&v.cred.some(x=>/prevista/.test(x.d)),base+' → '+v.credTot);
+ const D0=der(c.state)[cat.id].D;
+ c.delParc(c.state.parcs.find(p=>p.id===id));c._cf();
+ ok('39b. Excluir parcelamento: some da lista e da fatura, sem crédito',!c.state.parcs.some(p=>p.id===id)&&c.renderVals().credTot===base&&!c.state.led.some(e=>/^est:parc:pt1/.test(e.id))&&der(c.state)[cat.id].D===D0);
+ const old=c.state.parcs.find(p=>p.card===cd.id&&c.state.led.some(e=>e.id==='parc:'+p.id+':0'&&kClose(cd,e.dt)!==kClose(cd,c.state.today)));
+ if(old){const n0=c.state.parcs.length;c.delParc(old);ok('39c. Parcelamento com parcela em fatura fechada não pode ser excluído (use Estornar)',c.state.parcs.length===n0&&c.state.modal!=='confirm')}
+ else ok('39c. Parcelamento com parcela em fatura fechada não pode ser excluído (sem caso no exemplo)',true)}
+{const c=mk();c.props.eu={family_name:'Família Exemplo',role:'titular'};c.state.rec=false;coverAll(c);const cd=allCards(c.state)[0],cat=c.state.cats[3];
+ const d0=addMonths(c.state.since,-1).slice(0,8)+'01';c.up(s=>{s.parcs.push({id:'pq1',d:'Cadastro errado',c:cat.id,card:cd.id,v:24000,n:3,dt:d0})});
+ c.state.estp={id:'pq1',opt:'A'};c.estParcOk();const R1=der(c.state)[cat.id].R,D1=der(c.state)[cat.id].D,F1=c.renderVals().credTot,hadCr=c.state.led.some(e=>e.id==='est:parc:pq1:0');
+ c.impPrev({real_import:1,corrigir_estornos_antes_do_inicio:true});const r=c.state.imp;c.impOk();
+ ok('39d. Corrigir estorno indevido: o crédito de parcela anterior ao Real sai da fatura; reserva e disponível ficam iguais',hadCr&&r.estF.length>=1&&r.estF.every(x=>/pq1/.test(x.id))&&!c.state.led.some(e=>e.id==='est:parc:pq1:0')&&der(c.state)[cat.id].R===R1&&der(c.state)[cat.id].D===D1&&toC(c.renderVals().credTot.replace('R$','').trim())===toC(F1.replace('R$','').trim())+sumBy(r.estF,x=>x.v),F1+' → '+c.renderVals().credTot)}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;

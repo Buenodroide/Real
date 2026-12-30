@@ -56,8 +56,10 @@ class Component extends DCLogic {
    if(S.led.some(e=>e.t==='fat'&&e.card===cd.id&&e.K===K))return err.push(cd.n+': a fatura de '+ddmm(K)+' já foi paga no Real');
    if(S.led.some(e=>e.t==='fini'&&e.card===cd.id&&e.K===K&&!/^fini:imp:/.test(e.id)))return err.push(cd.n+': a fatura de '+ddmm(K)+' já foi informada no cadastro inicial');
    if(v>0)fat.push({cd:cd.id,n:cd.n,K,due:dueDt(cd,K),v})});
-  return {res,plan,hist,fat,disp,fora:[...new Set(fora)],err,mesAtual:!!o.aplicar_no_mes_atual}}
- impPrev(o){const r=this.impLer(o);if(r.erro)return this.toast(r.erro);if(!r.res.length&&!r.plan.length&&!r.hist.length&&!r.fat.length&&!r.disp.length)return this.toast('Nada para importar neste arquivo.');this.setState({modal:'imp',imp:r})}
+  // créditos de estorno de parcelas anteriores ao início do Real (nunca lançadas aqui)
+  const estF=o.corrigir_estornos_antes_do_inicio?S.led.filter(e=>{const m=/^est:parc:(\w+):(\d+)$/.exec(e.id||'');if(!m)return false;const p=S.parcs.find(q=>q.id===m[1]);return p&&addMonths(p.dt,+m[2])<S.since&&!has(S,'parc:'+m[1]+':'+m[2])}).map(e=>({id:e.id,d:e.d,v:e.v,c:e.c,toR:!!e.toR})):[];
+  return {res,plan,hist,fat,disp,estF,fora:[...new Set(fora)],err,mesAtual:!!o.aplicar_no_mes_atual}}
+ impPrev(o){const r=this.impLer(o);if(r.erro)return this.toast(r.erro);if(!r.res.length&&!r.plan.length&&!r.hist.length&&!r.fat.length&&!r.disp.length&&!(r.estF||[]).length)return this.toast('Nada para importar neste arquivo.');this.setState({modal:'imp',imp:r})}
  impOk(){const S=this.state,r=S.imp;if(!r)return;const ts=Date.now(),hoje=S.today;
   this.up(s=>{const DA=der(s);
    r.res.forEach(x=>{const d=x.para-DA[x.c].R;if(d)put(s,{id:'imp:r:'+x.c+':'+ts,t:'rini',dt:hoje,c:x.c,v:d,d:'Reserva informada (importação)',ts})});
@@ -65,13 +67,15 @@ class Component extends DCLogic {
    // reimportar o histórico substitui o valor do mesmo mês e categoria
    r.hist.forEach(x=>{const e={id:'imp:h:'+x.c+':'+x.k,t:x.v>0?'buy':'est',dt:dOf(x.k,15),c:x.c,v:Math.abs(x.v),d:x.v>0?'Histórico importado':'Histórico importado (valor devolvido)',hist:1},i=s.led.findIndex(q=>q.id===e.id);if(i>=0){if(s.led[i].hist)s.led[i]=e}else s.led.push(e)});
    if(r.hist.length){const k0=Math.min(...r.hist.map(x=>x.k)),k1=Math.max(...r.hist.map(x=>x.k));s.hist0=s.hist0==null?k0:Math.min(s.hist0,k0);s.histAte=s.histAte==null?k1:Math.max(s.histAte,k1)}
+   // estorno indevido: some o crédito no cartão; reserva e disponível ficam como estão
+   (r.estF||[]).forEach(x=>{s.led=s.led.filter(e=>e.id!==x.id);if(x.c){if(x.toR)put(s,{id:'imp:er:'+x.id,t:'rini',dt:hoje,c:x.c,v:x.v,d:'Correção de estorno indevido (reserva mantida)',ts});else put(s,{id:'imp:ed:'+x.id,t:'est',dt:hoje,c:x.c,v:x.v,d:'Correção de estorno indevido (disponível mantido)',aj:1,ts})}});
    // disponível: ajuste no mês atual, sem banco (não é gasto nem receita); a reserva fica como estava
    (r.disp||[]).forEach(x=>{const D1=der(s),d=D1[x.c],rr=d.P-d.sp,dl=rr-x.para;if(!dl)return;
     put(s,{id:'imp:d:'+x.c+':'+ts,t:dl>0?'buy':'est',dt:hoje,c:x.c,v:Math.abs(dl),d:'Ajuste do disponível (importação)',aj:1,ts});
     if(rr<0)put(s,{id:'imp:dr:'+x.c+':'+ts,t:'rini',dt:hoje,c:x.c,v:rr,d:'Ajuste do disponível (importação)',ts})});
    r.fat.forEach(x=>{const e={id:'fini:imp:'+x.cd+':'+x.K,t:'fini',dt:hoje,card:x.cd,K:x.K,v:x.v,d:'Fatura fechada (importação)'},i=s.led.findIndex(q=>q.id===e.id);if(i>=0)s.led[i]=e;else s.led.push(e)});
    s.modal=null;s.imp=null});
-  this.toast('Importação concluída: '+r.res.length+' reserva(s), '+r.plan.length+' valor(es) planejado(s), '+r.hist.length+' mês(es) de histórico'+(r.fat.length?', '+r.fat.length+' fatura(s) fechada(s)':'')+((r.disp||[]).length?', '+r.disp.length+' disponível(is) ajustado(s)':'')+'.')}
+  this.toast('Importação concluída: '+r.res.length+' reserva(s), '+r.plan.length+' valor(es) planejado(s), '+r.hist.length+' mês(es) de histórico'+(r.fat.length?', '+r.fat.length+' fatura(s) fechada(s)':'')+((r.disp||[]).length?', '+r.disp.length+' disponível(is) ajustado(s)':'')+((r.estF||[]).length?', '+r.estF.length+' crédito(s) de estorno removido(s)':'')+'.')}
  toast(t){this.setState({toast:t});clearTimeout(this._t);this._t=setTimeout(()=>this.setState({toast:null}),3200)}
  ask(msg,fn,yes){this._cf=fn;this.setState({modal:'confirm',cfMsg:msg,cfYes:yes||'Excluir'})}
  openForm(kind,title,fields,data,ctx,note){this.setState({modal:'form',form:{kind,title,fields,data,ctx,note:note||''}})}
@@ -142,6 +146,10 @@ class Component extends DCLogic {
    else if(k==='pays'){if(s.led.some(e=>e.f===id||e.card===id))s.pays.find(x=>x.id===id).act=false;else s.pays=s.pays.filter(x=>x.id!==id)}
    else{s[k]=s[k].filter(x=>x.id!==id);if(k==='genres')s.cats.forEach(c=>{if(c.g===id)c.g=null})}});
    this.toast(k==='fontes'||k==='progs'||k==='pays'?'Desativado. O que já foi registrado continua no histórico.':'Excluído.')})}
+ // excluir parcelamento cadastrado por engano: some com as parcelas já lançadas, sem estorno (só se nenhuma estiver em fatura fechada)
+ delParc(p){const S=this.state,cd=payBy(S,p.card),L=S.led.filter(e=>(e.id||'').startsWith('parc:'+p.id+':'));
+  if(cd&&L.some(e=>kClose(cd,e.dt)!==kClose(cd,S.today)))return this.toast('“'+p.d+'” já tem parcela em fatura fechada. Use Estornar.');
+  const tot=sumBy(L,e=>e.v);this.ask('Excluir o parcelamento “'+p.d+'”? '+(tot?'As parcelas já lançadas ('+brl(tot)+') saem da fatura aberta e das categorias. ':'')+'Não haverá estorno: nenhum crédito será gerado. Use só para cadastro feito por engano.',()=>this.up(s=>{s.parcs=s.parcs.filter(q=>q.id!==p.id);s.led=s.led.filter(e=>!(e.id||'').startsWith('parc:'+p.id+':')&&!(e.id||'').startsWith('est:parc:'+p.id+':'))}))}
  estParc(p){const cd=payBy(this.state,p.card);this.setState({modal:'estp',estp:{id:p.id,opt:(cd&&cd.estPref)||'A'}})}
  estParcOk(){const S=this.state,E=S.estp,opt=E.opt;this.up(s=>{const x=s.parcs.find(q=>q.id===E.id),M=M0(s);let k=0,rest=0;
    for(;k<x.n;k++){const dt=addMonths(x.dt,k);if(dt>s.today)break;const e=s.led.find(q=>q.id==='parc:'+x.id+':'+k),v=e?e.v:inst(x,k);
@@ -274,7 +282,7 @@ class Component extends DCLogic {
   // parcelamentos: parcelas que ainda vão vencer
   const parcInfo=p=>{let rest=0,next=null,last=null,cur=0;for(let k=0;k<p.n;k++){if(p.stopK!=null&&k>=p.stopK)break;const dt=addMonths(p.dt,k);if(mOf(S,dt)===M)cur+=inst(p,k);if(dt>S.today){rest++;if(!next)next=dt}last=dt}return {rest,next,last,cur,pv:Math.floor(p.v/p.n)}};
   const parcAct=S.parcs.map(p=>Object.assign({p},parcInfo(p))).filter(x=>x.rest>0||x.cur>0);
-  const parcs=srt(parcAct.map(x=>Object.assign({},x,{c:x.p.c,v:x.pv})),S.ordParc,(a,b)=>(a.last||'').localeCompare(b.last||'')).map(x=>({c:cn(x.p.c),v:brl(x.pv),ult:x.last?ml(mOf(S,x.last)):'—',d:x.p.d+(x.p.estB?' (estornada: paga pelo crédito)':'')+(cards(S).length>1?' · '+pn(x.p.card):''),r:x.rest,edit:()=>this.editParc(x.p),est:()=>x.p.estB?this.toast('Compra já estornada: as parcelas restantes são pagas pelo crédito na fatura.'):this.estParc(x.p)}));
+  const parcs=srt(parcAct.map(x=>Object.assign({},x,{c:x.p.c,v:x.pv})),S.ordParc,(a,b)=>(a.last||'').localeCompare(b.last||'')).map(x=>({c:cn(x.p.c),v:brl(x.pv),ult:x.last?ml(mOf(S,x.last)):'—',d:x.p.d+(x.p.estB?' (estornada: paga pelo crédito)':'')+(cards(S).length>1?' · '+pn(x.p.card):''),r:x.rest,edit:()=>this.editParc(x.p),del:()=>this.delParc(x.p),est:()=>x.p.estB?this.toast('Compra já estornada: as parcelas restantes são pagas pelo crédito na fatura.'):this.estParc(x.p)}));
   // aglutinar: uma linha por categoria, na ordem do Padrão
   const aglu=(rows,f)=>{const m={};rows.forEach(x=>{(m[x.c]=m[x.c]||[]).push(x)});return Object.keys(m).sort((a,b)=>catIdx(a)-catIdx(b)).map(c=>f(c,m[c]))};
   const parcsAg=aglu(parcAct.map(x=>Object.assign({},x,{c:x.p.c})),(c,L)=>{const last=L.map(x=>x.last).filter(Boolean).sort().slice(-1)[0];
@@ -297,10 +305,16 @@ class Component extends DCLogic {
   const CDS=allCards(S).filter(cd=>cd.act!==false||cardSt(S,cd).list.some(x=>x.st!=='paga')),cdSel=CDS.find(c=>c.id===S.credCard)||CDS[0];
   let cred=[],credTot=0,fatAnt=0,fatSt='',credHead='';
   if(cdSel){const st=cardSt(S,cdSel),openK=kClose(cdSel,S.today),its=S.led.filter(e=>e.card===cdSel.id&&(e.t==='buy'||e.t==='est')&&kClose(cdSel,e.dt)===openK).map(e=>({dt:e.dt,c:e.c,d:e.d,v:e.t==='est'?-e.v:e.v}));
+   // previstas: parcelas e programados no cartão que ainda vão cair nesta fatura (entram na categoria só no dia)
+   const pvs=[];S.parcs.filter(p=>p.card===cdSel.id).forEach(p=>{for(let k=0;k<p.n;k++){if(p.stopK!=null&&k>=p.stopK)break;const dt=addMonths(p.dt,k);
+     if(dt>S.today&&dt>=S.since&&kClose(cdSel,dt)===openK&&!has(S,'parc:'+p.id+':'+k))pvs.push({dt,c:p.estB?null:p.c,d:p.d+' · '+(k+1)+'/'+p.n+' · prevista',v:inst(p,k),pv:1})}});
+   S.progs.filter(p=>p.act!==false&&p.f===cdSel.id).forEach(p=>{[M,M+1].forEach(L=>{if(L<p.L0||(p.L1!=null&&L>p.L1))return;const dt=occ(S,L,p.dia);
+     if(dt>S.today&&dt>=S.since&&kClose(cdSel,dt)===openK&&!has(S,'prog:'+p.id+':'+L))pvs.push({dt,c:p.c,d:p.d+' · programado · previsto',v:p.v,pv:1})})});
+   its.push(...pvs);
    its.sort((a,b)=>S.credDesc?b.dt.localeCompare(a.dt):a.dt.localeCompare(b.dt));
-   const op=st.list.find(x=>x.st==='aberta');credTot=op?op.tot:0;credHead='fecha '+ddmm(closeDt(cdSel,openK))+' · vence '+ddmm(dueDt(cdSel,openK));
-   cred=its.map(x=>({a:ddmm(x.dt),b:cn(x.c),d:x.d,v:brl(x.v)}));
-   if(S.aglut){const m={};its.forEach(x=>{m[x.c]=m[x.c]||{n:0,v:0};m[x.c].n++;m[x.c].v+=x.v});cred=Object.keys(m).sort((a,b)=>catIdx(a)-catIdx(b)).map(k=>({a:m[k].n+'x',b:cn(k),d:'aglutinado',v:brl(m[k].v)}))}
+   const op=st.list.find(x=>x.st==='aberta'),pvT=sumBy(pvs,x=>x.v);credTot=(op?op.tot:0)+pvT;credHead='fecha '+ddmm(closeDt(cdSel,openK))+' · vence '+ddmm(dueDt(cdSel,openK))+(pvT?' · inclui '+brl(pvT)+' previstos':'');
+   cred=its.map(x=>({a:ddmm(x.dt),b:cn(x.c),d:x.d,v:brl(x.v),vc:x.pv?'#8696aa':'#e8eef6'}));
+   if(S.aglut){const m={};its.forEach(x=>{m[x.c]=m[x.c]||{n:0,v:0};m[x.c].n++;m[x.c].v+=x.v});cred=Object.keys(m).sort((a,b)=>catIdx(a)-catIdx(b)).map(k=>({a:m[k].n+'x',b:cn(k),d:'aglutinado',v:brl(m[k].v),vc:'#e8eef6'}))}
    const prev=st.list.filter(x=>x.st!=='aberta').slice(-1)[0];if(prev){fatAnt=prev.tot;fatSt=prev.st==='paga'?'paga em '+ddmm(prev.due)+' por '+bn(cdSel.b):'fechada · vence '+ddmm(prev.due)+' · '+bn(cdSel.b)}else fatSt='nenhuma'}
   const cardTabs=CDS.map(cd=>({n:cd.n,on:cdSel&&cd.id===cdSel.id?'#3ee0d0':'#243142',p:()=>set({credCard:cd.id})}));
   // futuro
@@ -672,7 +686,7 @@ class Component extends DCLogic {
    xSave:()=>{if(xRest<0)return this.toast('A soma passa do valor da receita. Reduza antes de salvar.');
     {const T=clone(S),e=T.extras.find(q=>q.id===S.xid),d={};Object.keys(S.xd||{}).forEach(c=>{const v=toC(S.xd[c]);if(v>0)d[c]=v});e.dest=d;const r2=renda(T);
      if(r2<allocN&&r2<rd)return this.setState({modal:'warn',warnTxt:'Destinar esse valor reduz sua renda mensal considerada para '+brl(r2)+', abaixo do orçamento ('+brl(allocN)+'). Destine menos ou reduza antes as categorias no Padrão.'})}this.up(s=>{const e=s.extras.find(q=>q.id===s.xid),d={};Object.keys(s.xd||{}).forEach(c=>{const v=toC(s.xd[c]);if(v>0)d[c]=v});e.dest=d;s.pg='extras'});this.toast('Distribuição salva.')},
-   parcs:S.aglParc?parcsAg:parcs,aglParcOn:S.aglParc?'on':'',togAglParc:()=>set({aglParc:!S.aglParc}),notAglParc:!S.aglParc,newParc:()=>this.newParc(),parcTot:brl(sumBy(parcAct,x=>x.cur)),tParc:tpl('parc',88),hParc:hdr('parc',['Categoria','Parcela','Últ.','Descrição','Rest.']),
+   parcs:S.aglParc?parcsAg:parcs,aglParcOn:S.aglParc?'on':'',togAglParc:()=>set({aglParc:!S.aglParc}),notAglParc:!S.aglParc,newParc:()=>this.newParc(),parcTot:brl(sumBy(parcAct,x=>x.cur)),tParc:tpl('parc',118),hParc:hdr('parc',['Categoria','Parcela','Últ.','Descrição','Rest.']),
    progs:S.aglProg?progsAg:progs,aglProgOn:S.aglProg?'on':'',togAglProg:()=>set({aglProg:!S.aglProg}),notAglProg:!S.aglProg,newProg:()=>this.editProg(null),progTot:brl(sumBy(progA,p=>p.v)),tProg:tpl('prog',64),hProg:hdr('prog',['Categoria','Descrição','Dia','Valor','Forma']),
    cred,credTot:brl(credTot),credHead,fatAnt:brl(fatAnt),fatSt,cardTabs,multiCard:CDS.length>1,
    ordL:S.credDesc?'Mais recentes primeiro':'Mais antigos primeiro',togOrd:()=>set({credDesc:!S.credDesc}),aglOn:S.aglut?'on':'',togAgl:()=>set({aglut:!S.aglut}),tCred:tpl('cred'),hCred:hdr('cred',['Data','Categoria · descrição','Valor']),
@@ -726,9 +740,10 @@ class Component extends DCLogic {
    showAlert,alertOk:()=>set({alertOn:false}),alertSaldo:()=>set({alertOn:false,pg:'saldo'}),
    showPlan,planTxt:planDue?'“'+planDue.x.d+'” estava previsto para '+ddmm(planDue.dt)+'. Aconteceu?':'',planYes:()=>planDue&&this.realizar(planDue),planNo:()=>{const k=planDue.k+planDue.x.id+(planDue.Y||'');this.up(s=>{s.planSn=s.planSn||{};s.planSn[k]=addDays(s.today,7)})},
    mEstp:S.modal==='estp',estpN:S.estp?(S.parcs.find(q=>q.id===S.estp.id)||{}).d:'',estA:S.estp&&S.estp.opt==='A'?'sel':'',estB:S.estp&&S.estp.opt==='B'?'sel':'',pickA:()=>this.setState(s=>({estp:Object.assign({},s.estp,{opt:'A'})})),pickB:()=>this.setState(s=>({estp:Object.assign({},s.estp,{opt:'B'})})),estpOk:()=>this.estParcOk(),
-   mImp:S.modal==='imp',impV:(()=>{const r=S.imp;if(!r)return {res:[],plan:[],hist:'',disp:[],hasDisp:false,dispQ:'',fat:[],hasFat:false,histNeg:'',histSub:'',fora:'',hasFora:false,err:'',hasErr:false};const g={};r.hist.forEach(x=>{g[x.n]=(g[x.n]||0)+1});
+   mImp:S.modal==='imp',impV:(()=>{const r=S.imp;if(!r)return {res:[],plan:[],hist:'',estF:[],hasEstF:false,estFT:'',disp:[],hasDisp:false,dispQ:'',fat:[],hasFat:false,histNeg:'',histSub:'',fora:'',hasFora:false,err:'',hasErr:false};const g={};r.hist.forEach(x=>{g[x.n]=(g[x.n]||0)+1});
     return {fam:(this.props.eu&&this.props.eu.family_name)||'sua família',res:r.res.map(x=>({n:x.n,de:brl(x.de),para:brl(x.para)})),hasRes:r.res.length>0,plan:r.plan.map(x=>({n:x.n,de:brl(x.de),para:brl(x.para)})),hasPlan:r.plan.length>0,
      planQ:r.mesAtual?'Valem já neste mês e nos próximos.':'Valem a partir da próxima virada.',hist:r.hist.length?r.hist.length+' lançamento(s) de histórico em '+Object.keys(g).length+' categoria(s), de '+ml(Math.min(...r.hist.map(x=>x.k)))+' a '+ml(Math.max(...r.hist.map(x=>x.k)))+'. Entram só na Análise de gastos e nos gráficos: não mexem em saldo, reservas nem no mês atual. Importar de novo substitui os mesmos meses.':'',hasHist:r.hist.length>0,
+     estF:(r.estF||[]).map(x=>({n:x.d,v:brl(x.v)})),hasEstF:!!(r.estF&&r.estF.length),estFT:brl(sumBy(r.estF||[],x=>x.v)),
      disp:(r.disp||[]).map(x=>({n:x.n,de:brl(x.de),para:brl(x.para)})),hasDisp:!!(r.disp&&r.disp.length),dispQ:'Mês atual ('+ml(M0(S))+'). O disponível passa a ser o valor informado; saldo dos bancos e reservas não mudam, e a Análise de gastos não conta o ajuste.',
      fat:(r.fat||[]).map(x=>({n:x.n,q:'fechou em '+ddmm(x.K)+' · vence em '+ddmm(x.due),v:brl(x.v)})),hasFat:!!(r.fat&&r.fat.length),
      histNeg:r.hist.filter(x=>x.v<0).length?r.hist.filter(x=>x.v<0).length+' mês(es) com valor negativo (dinheiro devolvido) reduzem o gasto daquele mês.':'',
