@@ -73,8 +73,8 @@ class Component extends DCLogic {
   if(R.lote&&R.lote.resp&&R.lote.st!=='extraido')return this.ask('Há respostas ainda não extraídas no link. Enviar novos gastos descarta essas respostas. Continuar?',go,'Substituir');go()}
  ratBuys(S,L,resp,dt){const R=this.ratS(S),out=[];L.its.forEach(it=>{const cs=resp[it.id]||[];if(!cs.length)return;const ps=ratSplit(it.v,cs.length);cs.forEach((c,j)=>out.push(Object.assign({id:'rat:'+L.id+':'+it.id+':'+j,t:ps[j]<0?'est':'buy',dt,c,v:Math.abs(ps[j]),d:it.d+(it.pa?' · '+it.pa:'')+' (MOM)'},payCopy(S,R.card))))});return out}
  // déficits que as respostas causam e de onde a pessoa pode cobrir (só categorias do MOM)
- ratDef(S,resp){const R=this.ratS(S),L=R.lote,b=clone(S);this.ratBuys(S,L,resp,S.today).forEach(e=>put(b,e));const DA=der(b),mine=R.prin.concat(R.out),hit={};
-  this.ratBuys(S,L,resp,S.today).forEach(e=>{hit[e.c]=1});const defs=Object.keys(hit).map(c=>({c,need:-DA[c].R})).filter(x=>x.need>0);
+ ratDef(S,resp){const R=this.ratS(S),L=R.lote,b=clone(S);this.ratBuys(S,L,resp,S.today).forEach(e=>put(b,e));const DA=der(b),DLb=dLivre(b,DA),mine=R.prin.concat(R.out),hit={};
+  this.ratBuys(S,L,resp,S.today).forEach(e=>{hit[e.c]=1});const defs=Object.keys(hit).map(c=>({c,need:DLb[c].p-DA[c].D-DA[c].R})).filter(x=>x.need>0);
   const srcs=mine.filter(c=>!hit[c]||DA[c].R>0).filter(c=>DA[c]&&DA[c].R>0&&!defs.some(x=>x.c===c)).sort((a,b)=>DA[b].R-DA[a].R).map(c=>({c,cap:DA[c].R}));return {defs,srcs,DA}}
  ratCovFill(mode){const S=this.state,m=this.ratDef(S,S.ratF||{}),V={},left={};m.srcs.forEach(s=>left[s.c]=s.cap);
   m.defs.forEach(x=>{let r=x.need;if(mode==='prop'){const tot=sumBy(m.srcs,s=>left[s.c]),take=Math.min(r,tot);let acc=0;m.srcs.forEach((s,i)=>{const t=i===m.srcs.length-1?take-acc:Math.floor(take*left[s.c]/(tot||1));if(t>0){V[x.c+'|'+s.c]=t;acc+=t}});m.srcs.forEach(s=>{left[s.c]-=V[x.c+'|'+s.c]||0})}
@@ -82,7 +82,7 @@ class Component extends DCLogic {
  ratExtPrev(){const S=this.state,R=this.ratS(S),L=R.lote;if(!L||!L.resp)return;const rows=[];L.its.forEach(it=>{const cs=L.resp[it.id]||[];if(!cs.length)return;const ps=ratSplit(it.v,cs.length);cs.forEach((c,j)=>rows.push({it,c,v:ps[j]}))});this.setState({modal:'ratx',ratX:rows})}
  ratExtOk(){const S=this.state,R=this.ratS(S),L=R.lote,rows=S.ratX||[],dt=L.quando||S.today;
   this.ratUp((r,s)=>{this.ratBuys(s,L,L.resp,dt).forEach(e=>put(s,e));
-   if(L.cov){const DA=der(s),need={},cap={};Object.keys(L.cov).forEach(k=>{const [to,from]=k.split('|');if(need[to]==null)need[to]=Math.max(0,-DA[to].R);if(cap[from]==null)cap[from]=Math.max(0,DA[from].R);const v=Math.min(L.cov[k],need[to],cap[from]);if(v>0){put(s,{id:uid('t'),t:'tr',dt:s.today,from,to,v,def:1,d:'Cobertura de déficit (MOM)',ts:Date.now()});need[to]-=v;cap[from]-=v}})}
+   if(L.cov){const DA=der(s),DL=dLivre(s,DA),need={},cap={};Object.keys(L.cov).forEach(k=>{const [to,from]=k.split('|');if(need[to]==null)need[to]=Math.max(0,DL[to].p-DA[to].D-DA[to].R);if(cap[from]==null)cap[from]=Math.max(0,DA[from].R);const v=Math.min(L.cov[k],need[to],cap[from]);if(v>0){put(s,{id:uid('t'),t:'tr',dt:s.today,from,to,v,def:1,d:'Cobertura de déficit (MOM)',ts:Date.now()});need[to]-=v;cap[from]-=v}})}
    const done=L.its.filter(it=>(L.resp[it.id]||[]).length);done.forEach(it=>{r.sent[it.k]=1});if(done.length){const t=done[0];r.last={dm:t.dm,d:t.d+(t.pa?' · '+t.pa:''),v:t.v}}
    r.lote.st='extraido';r.open=false;s.modal=null;s.ratX=null});this.toast(rows.length+' lançamento(s) no cartão. Link fechado.')}
  // simulação: o que a pessoa vê no link

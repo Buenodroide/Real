@@ -130,6 +130,7 @@ button{cursor:pointer;border:0;background:none;padding:0;color:inherit;font:inhe
 .in{padding:0 10px;border-radius:12px;background:#161f2b;border:1px solid #243142;font-size:16px;color:#e8eef6;color-scheme:dark}
 .b2{height:42px;padding:0 14px;border-radius:12px;border:1px solid #243142;background:#111821;font-weight:600;font-size:14px}
 .op{display:flex;align-items:center;gap:9px;width:100%;text-align:left;min-height:38px;font-size:14px}
+.vals{display:flex;flex-direction:column;align-items:flex-end;font-size:11.5px;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dot{width:20px;height:20px;flex:none;border-radius:50%;border:2px solid #6b7a8e;display:inline-grid;place-items:center}.dot.on{border-color:#3ee0d0}.dot.on::after{content:"";width:10px;height:10px;border-radius:50%;background:#3ee0d0}
 .yn{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
 .y,.n{height:52px;border-radius:14px;font:700 17px 'Space Grotesk',system-ui}.y{background:#22c55e;color:#03210f}.n{background:#ef4444;color:#2a0505}
