@@ -511,7 +511,7 @@ class Component extends DCLogic {
    r.lote.st='extraido';r.open=false;s.modal=null;s.ratX=null});this.toast(rows.length+' lançamento(s) no cartão. Link fechado.')}
  // simulação: o que a pessoa vê no link
  ratFillTog(it,c){this.setState(s=>{const a=Object.assign({},s.ratF||{}),l=(a[it]||[]).slice(),i=l.indexOf(c);if(i>=0)l.splice(i,1);else{if(l.length>=3)return null;l.push(c)}a[it]=l;return {ratF:a}})}
- ratFillSend(){const S=this.state;this.ratUp((r,s)=>{r.lote.resp=Object.assign({},s.ratF||{});r.lote.quando=s.today;r.lote.st='respondido';s.ratFill=false;s.ratF=null});this.toast('Respostas recebidas.')}
+ ratFillSend(){const S=this.state;this.ratUp((r,s)=>{r.lote.resp=Object.assign({},s.ratF||{});r.lote.quando=s.today;r.lote.st='respondido';s.ratFill=false;s.ratF=null});this.toast('Respostas recebidas. Toque em “Extrair respostas”, no alto da tela.');try{window.scrollTo(0,0);document.querySelectorAll('*').forEach(e=>{if(e.scrollTop)e.scrollTop=0})}catch(_){}}
  impPrev(o){const r=this.impLer(o);if(r.erro)return this.toast(r.erro);if(!r.res.length&&!r.plan.length&&!r.hist.length&&!r.fat.length&&!r.disp.length&&!(r.estF||[]).length)return this.toast('Nada para importar neste arquivo.');this.setState({modal:'imp',imp:r})}
  impOk(){const S=this.state,r=S.imp;if(!r)return;const ts=Date.now(),hoje=S.today;
   this.up(s=>{const DA=der(s);
