@@ -167,13 +167,13 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
 
    <!-- PLANO $ -->
    <sc-if value="{{pHome}}" hint-placeholder-val="{{ true }}">
-    <div class="tw">
-    <div class="gr" style="grid-template-columns: {{tPlano}}; padding: 10px 12px; border-radius: 14px; background: #0e141c; border: 1px solid #1e2935">
+    <div style="display: grid; grid-template-columns: 1fr auto auto auto; gap: 14px; align-items: center; padding: 10px 12px; border-radius: 14px; background: #0e141c; border: 1px solid #1e2935">
      <span class="mut">Total do mês</span>
-     <span style="text-align: right"><span style="display: block; font-size: 10px; color: #22d3ee">D disponível</span><b class="num br" style="color: #22d3ee; font-size: 16px">{{allD}}</b></span>
-     <span style="text-align: right"><span style="display: block; font-size: 10px; color: #39ff14">R reserva</span><b class="num br" style="color: #39ff14; font-size: 16px">{{allR}}</b></span>
-     <span style="text-align: right"><span style="display: block; font-size: 10px; color: #c7cdd6">P planejado</span><b class="num br" style="color: #c7cdd6; font-size: 16px">{{allP}}</b></span>
+     <span style="text-align: right"><span style="display: block; font-size: 10px; color: #22d3ee">Disponível</span><b class="num br" style="color: #22d3ee; font-size: 16px">{{allD}}</b></span>
+     <span style="text-align: right"><span style="display: block; font-size: 10px; color: #39ff14">Reserva</span><b class="num br" style="color: #39ff14; font-size: 16px">{{allR}}</b></span>
+     <span style="text-align: right"><span style="display: block; font-size: 10px; color: #c7cdd6">Planejado</span><b class="num br" style="color: #c7cdd6; font-size: 16px">{{allP}}</b></span>
     </div>
+    <div class="tw">
     <div class="gr" style="grid-template-columns: {{tPlano}}; padding: 0 12px"><sc-for list="{{hPlano}}" as="h" hint-placeholder-count="4"><div class="th" style="text-align: {{h.al}}">{{h.l}}<span class="rz" onPointerDown="{{h.rz}}"></span></div></sc-for></div>
     <sc-for list="{{groups}}" as="g" hint-placeholder-count="6">
      <sc-if value="{{g.isG}}" hint-placeholder-val="{{ true }}">
