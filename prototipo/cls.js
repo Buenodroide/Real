@@ -136,7 +136,7 @@ class Component extends DCLogic {
   this.openForm('pay',p?'Editar forma de pagamento':'Nova forma de pagamento',fl,p?{n:p.n,b:p.b,cred:!!p.cred,fech:String(p.fechN!=null?p.fechN:(p.fech||27)),venc:String(p.vencN!=null?p.vencN:(p.venc||10))}:{n:'',b:S.banks[0]&&S.banks[0].id,cred:false,fech:String(S.vir),venc:'10'},p&&p.id,used&&p.cred?'Hoje: fecha dia '+p.fech+' e vence dia '+p.venc+'. Como já há compras neste cartão, uma mudança passa a valer na próxima virada ('+ddmm(wS(S,M0(S)+1))+'): compras a partir dela usam o novo fechamento, e as faturas já existentes não mudam.':'')}
  editBank(b){const S=this.state;this.openForm('bank',b?'Editar instituição':'Nova instituição / local de guarda',[{k:'n',l:'Nome',t:'text'},{k:'saldo',l:b?'Saldo correto hoje':'Saldo atual',t:'num'}],b?{n:b.n,saldo:cStr(bankBal(S,b.id).tot)}:{n:'',saldo:'0'},b&&b.id,b?'Se o saldo digitado for diferente do calculado, o app registra uma “Correção de saldo” com a diferença.':'')}
  bAdj(b,sg){this.openForm('badj',(sg>0?'Adicionar valor em ':'Subtrair valor de ')+b.n,[{k:'v',l:'Valor (R$)',t:'num'},{k:'d',l:'Descrição (opcional)',t:'text'}],{v:'',d:sg>0?'Entrada avulsa':'Saída avulsa',sg},b.id)}
- transf(c){const S=this.state,R=der(S)[c.id].R;this.openForm('transf','Transferir reserva de “'+c.n+'”',[{k:'to',l:'Para a categoria',t:'sel',o:this.catOpts(S,c.id)},{k:'v',l:'Valor a transferir (até '+brl(Math.max(0,R))+')',t:'num'}],{to:flat(S).find(x=>x.id!==c.id).id,v:''},c.id,'Transferir entre reservas não muda o total das reservas nem a folga.')}
+ transf(c){const S=this.state,R=der(S)[c.id].R;this.openForm('transf','Transferir reserva de “'+c.n+'”',[{k:'to',l:'Para a categoria',t:'sel',o:this.catOpts(S,c.id)},{k:'v',l:'Valor a transferir (até '+brl(Math.max(0,R))+')',t:'num'}],{to:flat(S).find(x=>x.id!==c.id).id,v:''},c.id,'Transferir entre reservas não muda o total das reservas nem o que sobra no orçamento.')}
  delCat(c){const S=this.state,DA=der(S),R=DA[c.id].R,busy=R!==0||S.parcs.some(p=>p.c===c.id&&(p.stopK==null))||S.progs.some(p=>p.c===c.id&&p.act!==false)||S.gp.some(x=>x.c===c.id)||S.ia.some(x=>x.c===c.id);
   if(!busy)return this.ask('Excluir a categoria “'+c.n+'”?',()=>this.up(s=>{s.cats=s.cats.filter(x=>x.id!==c.id);s.favs=s.favs.filter(x=>x!==c.id)}));
   this.openForm('catdel','Excluir “'+c.n+'”',[{k:'to',l:'Para onde vão a reserva, as parcelas, os programados e os planejados',t:'sel',o:this.catOpts(S,c.id)}],{to:flat(S).find(x=>x.id!==c.id).id},c.id,'Reserva atual: '+brl(R)+'. Tudo o que pertence a esta categoria passa para a categoria escolhida. Os registros antigos continuam no histórico.')}
@@ -271,7 +271,7 @@ class Component extends DCLogic {
    s.fontes.forEach(f=>{f.L0=M;const key='f:'+f.id+':'+M,dt=occ(s,M,f.dia);if(f.got0){if(dt>=s.today)s.led.push({id:'rec:'+key,t:'rec',dt:s.today,b:f.b,v:0,d:f.n+' (recebida antes do Real)'})}else if(dt<s.today)s.snz[key]=s.today});
    s.progs.forEach(p=>p.L0=M);
    s.ia.forEach(x=>x.done={});
-   Object.assign(s,{scr:'app',rec:true,alertOn:true,pdefOn:true,pg:'plano',modal:null})})}
+   Object.assign(s,{scr:'app',onbDt:this.state.today,rec:true,alertOn:true,pdefOn:true,pg:'plano',modal:null})})}
  advance(n){const S=this.state,before=S.led.length,M=M0(S);
   this.up(s=>{const d0=s.today;for(let i=1;i<=n;i++)platDay(s.plat,addDays(d0,i));s.today=addDays(s.today,n);s.recDate=addDays(s.today,3);Object.assign(s,{rec:true,alertOn:true,pdefOn:true,recMode:'q'})});
   setTimeout(()=>{const T=this.state,news=T.led.length-before,M2=M0(T);this.toast('Hoje é '+ddmm(T.today)+'/'+T.today.slice(2,4)+'. '+(M2>M?'O mês virou para '+ml(M2)+': as sobras foram para as reservas. ':'')+news+' registro(s) automático(s) criados.')},0)}
@@ -574,7 +574,16 @@ class Component extends DCLogic {
   const fmtP=x=>x.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
   const cov={nec:brl(CV.P),folga:brl(CV.folga),pct:fmtP(CV.pct),pctW:fmtP(AL.pctW),lim:lim+'%',col:low?'#ff5a5a':'#22c55e',
    rows:[['Saldo atual nas instituições',CV.saldo],['− Reservas acumuladas (negativas contam zero)',-CV.R],['− Disponível ainda a gastar no mês'+(CV.pp?' (inclui '+brl(CV.ppD)+' de programados a pagar)':''),-CV.D],['− Faturas fechadas ainda não pagas',-CV.Fa],['− Fatura aberta (compras no cartão até hoje)',-CV.Fp]].concat(CV.Ce?[['− Parcelas futuras de compras estornadas (já cobertas pelo crédito na fatura)',-CV.Ce]]:[]).map(r=>({l:r[0],v:brl(r[1])})),
-   ppR:CV.ppR?'Programados a pagar que passam do disponível ('+brl(CV.ppR)+') já estão dentro das reservas.':'',hasPpR:CV.ppR>0};
+   ...(()=>{if(S.pg!=='saldo')return {};const hj=AL.hj,G='#22c55e',Rd='#ff5a5a',FF=AL.FF;
+    const hjC=hj<0?Rd:G,hjT=hj<0?'Acima do orçamento: faltam '+brl(-hj):'Dentro do orçamento'+(hj>0?': sobram '+brl(hj)+' sem destino':'');
+    const futC=FF.neg?Rd:G,futT=FF.neg?'Vai faltar dinheiro a partir de '+ml(FF.neg.m):'Saudável: os planos cabem em todos os meses';
+    const worst=hj<0||FF.neg?Rd:G;
+    return {col:worst,hjC,hjT,hjV:brl(Math.abs(hj)),hjL:hj<0?'Falta este mês':'Sobra este mês (sem destino)',futC,futT,redHj:hj<0,reb:()=>this.setState({rebOpen:true,rebV:{},rebSel:{}}),
+     dica:hj<0?'Você prometeu mais do que tem. Reduza reservas para reequilibrar.':FF.neg?'Seus planos passam do que você vai receber. Reduza valores planejados, despesas anuais ou parcelas antes de '+ml(FF.neg.m)+'.':'Tudo certo: seus gastos e planos cabem no que você tem e vai receber.',
+     rows:[['Dinheiro nos bancos',CV.saldo]].concat(AL.agV?[['+ Receitas ainda previstas este mês',AL.agV]]:[],[['− Reservas das categorias',-CV.R],['− Disponível ainda a gastar no mês',-CV.D],['− Faturas dos cartões',-(CV.Fa+CV.Fp)]],CV.Ce?[['− Parcelas já cobertas por estorno',-CV.Ce]]:[]).map(r=>({l:r[0],v:brl(r[1])})),
+     futRows:FF.pv.map(r=>({m:ml(r.m),v:(r.folga<0?'falta ':'sobra ')+brl(Math.abs(r.folga)),c:r.folga<0?Rd:'#9aa8ba'})),
+     resTxt:S.resMode==='pool'?'As reservas valem em conjunto (Config).':'A reserva de cada categoria só paga as despesas dela (Config).',
+     detOn:!!S.covDet,detT:S.covDet?'Ocultar detalhes':'Ver detalhes',detTg:()=>this.setState({covDet:!S.covDet}),goProj:()=>this.setState({pg:'proj'})}})()};
   const agL=AL.ag.map(o=>({n:o.x.n,v:brl(o.v),q:ddmm(o.exp)+(o.k==='e'&&o.net!==o.v?' · '+brl(o.net)+' livres':'')}));
   const waitUntil=addDays(wS(S,M),15);
   // pop-ups (ordem: receitas → déficit → orçamento acima da renda → alerta → planejados vencidos)
@@ -586,9 +595,12 @@ class Component extends DCLogic {
    ch:e=>{const v=e.target.value;this.setState({rnvL:v})},sim:()=>{if(!S.rnvL)this.state.rnvL=String(RN.L1+12);this.rnvOk(false)},nao:()=>this.rnvOk(true)}:{opts:[]};
   this._pergunta=showRec||showCov||showLem||showRnv;
   const over=allocN-rd,showPdef=app&&over>0&&!S.modal&&!showRec&&!showCov&&!showLem&&['lancar','padrao','rd','extras','xdist'].indexOf(pg)<0;
-  const showAlert=app&&S.alertOn&&AL.show&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef;
+  // orçamento negativo neste mês: reequilibrar reduzindo reservas (dá para continuar negativo; volta a pedir no dia seguinte ou se piorar)
+  const rebNeed=Math.max(0,-AL.hj),rebAcked=S.rebAck&&S.rebAck.d===S.today&&rebNeed<=S.rebAck.need;
+  const showReb=app&&rebNeed>0&&(S.rebOpen||!rebAcked&&S.onbDt!==S.today)&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef;
+  const showAlert=app&&S.alertOn&&S.onbDt!==S.today&&!!AL.fut&&!showReb&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef;
   const planDue=app?PO.find(o=>o.dt<S.today&&!(S.planSn&&S.planSn[o.k+o.x.id+(o.Y||'')]>=S.today)):null;
-  const showPlan=!!planDue&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef&&!showAlert&&pg!=='lancar';
+  const showPlan=!!planDue&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef&&!showAlert&&!showReb&&pg!=='lancar';
   let covV={secs:[],falta:'',canGo:false,noGo:true,debt:false,debtTxt:'',cancel:false,title:''};
   if(showCov){const m=CM;const secs=m.defs.map(x=>{const c=catBy(S,x.c),tot=sumBy(m.srcs.map(s=>s.id).concat(['free']),s=>m.val(x.c,s)),f=x.need-tot;
     const mk=(src,n,capV)=>{const usedO=m.used(src)-m.val(x.c,src),left=capV-usedO,v=m.val(x.c,src),overC=m.used(src)>capV;let warn='';
@@ -703,7 +715,7 @@ class Component extends DCLogic {
    dots:ST.map((_,i)=>({c:i<=S.step?'#3ee0d0':'#243142'})),
    next:()=>{if(S.step>=2&&falta<0){if(S.step!==2)set({step:2});return this.toast('O orçamento está '+brl(-falta)+' acima da renda mensal. Reduza as categorias para continuar.')}if(S.step<NS-1)set({step:S.step+1});else this.finishOnb(false)},obForce:()=>this.finishOnb(true),mObWarn:S.modal==='obwarn',obWarnTxt:'Suas reservas somam '+brl(obSumR)+', mais que o saldo nas instituições ('+brl(obSumB)+'). Revise antes de concluir.',
    obRB:'Reservas: '+brl(obSumR)+' · saldo nas instituições: '+brl(obSumB),obRBcol:obSumR>obSumB?'#ff5a5a':'#8696aa',
-   back:()=>set({step:Math.max(0,S.step-1)}),skip:()=>{this.setState(Object.assign(seed(),{scr:'app',rec:true,alertOn:true,pdefOn:true}));this.toast('Usando a configuração de exemplo. Você pode ajustar tudo depois.')},
+   back:()=>set({step:Math.max(0,S.step-1)}),skip:()=>{this.setState(Object.assign(seed(),{scr:'app',onbDt:S.today,today:S.today,rec:true,alertOn:true,pdefOn:true}));this.toast('Usando a configuração de exemplo. Você pode ajustar tudo depois.')},
    nextL:S.step===NS-1?'Concluir':'Avançar',obF,obB,obC,addF:()=>this.up(s=>{s.fontes.push({id:uid('f'),n:'Nova receita',v:0,dia:10,b:s.banks[0]&&s.banks[0].id,ask:true,L0:M,got0:false})}),
    addB:()=>this.up(s=>{s.banks.push({id:uid('b'),n:'Nova instituição',i0:'0'})}),bankOpts:this.bankOpts(S),days31,
    iaOb,iaObNone:!S.ia.length,newIaOb:()=>this.editPlan('ia',null),vir:String(S.vir),setVir:e=>set({vir:+e.target.value}),virNv:String(S.virN!=null?S.virN:S.vir),setVirN:e=>{const v=+e.target.value;set({virN:v===S.vir?null:v});this.toast(v===S.vir?'Sem mudança no dia de virada.':'O novo dia de virada ('+v+') passa a valer na próxima virada, em '+ddmm(wS(S,M+1))+'.')},virNote:S.virN!=null?'Mudança agendada: a partir da próxima virada ('+ddmm(wS(S,M+1))+'), o mês passa a virar no dia '+S.virN+'. O mês de transição termina na data do novo dia que deixa esse mês mais perto de 30 dias; os registros anteriores não mudam de mês.':'Uma mudança passa a valer na próxima virada ('+ddmm(wS(S,M+1))+'); os registros anteriores não mudam de mês.',
@@ -732,7 +744,7 @@ class Component extends DCLogic {
    gp:plan('gp'),ia:plan('ia').concat(S.ia.filter(x=>x.done&&x.done[Yv]).map(x=>({pend:false,feito:true,d:x.d+' '+Yv,c:cn(x.c),v:brl(x.v),pp:x.p+'x de '+brl(Math.floor(x.v/Math.max(1,x.p))),dt:ddmm(x.dt)+'/'+String(Yv).slice(2),f:pn(x.f),fc:pc(x.f),ini:'realizada em '+Yv+(x.once?'':' · repete todo ano'),real:()=>{},edit:()=>this.editPlan('ia',x),del:()=>this.del('ia',x.id,'a despesa anual “'+x.d+'” (deixa de repetir; o que já foi realizado continua no histórico)')}))),iaAno:String(Yv),newGp:()=>this.editPlan('gp',null),newIa:()=>this.editPlan('ia',null),prev,tProj:tpl('proj'),hProj:hdr('proj',['Mês','Custos previstos','Total acumulado','Saldo']),
    gOpts,gLabel,grafOpen:S.grafOpen,togGraf:()=>set({grafOpen:!S.grafOpen}),gClear:()=>set({graf:{}}),gr,
    banks,saldoTot:brl(CV.saldo),saldoNeg:CV.saldo<0,saldoPos:CV.saldo>=0,cov,covLow:low,
-   agL,hasAg:agL.length>0,agTot:brl(sumBy(AL.ag,o=>o.v)),agWait:AL.wait,agLate:!AL.wait,waitTxt:'Até '+ddmm(addDays(waitUntil,-1))+' (15 dias após a virada) o alerta espera a confirmação de todas as receitas do mês.',lateTxt:'Desde '+ddmm(waitUntil)+' o alerta não espera mais: a porcentagem considera a folga mais as receitas ainda previstas para este mês.',
+   agL,hasAg:agL.length>0,agTot:brl(sumBy(AL.ag,o=>o.v)),agWait:AL.wait,agLate:!AL.wait,waitTxt:'Até '+ddmm(addDays(waitUntil,-1))+' (15 dias após a virada) o alerta espera a confirmação de todas as receitas do mês.',lateTxt:'Desde '+ddmm(waitUntil)+' o alerta não espera mais: a porcentagem considera o que sobra mais as receitas ainda previstas para este mês.',
    amt:(L.cents/100).toLocaleString('pt-BR',{minimumFractionDigits:2}),pad,
    tgP:tog(L.parc),tgE:tog(L.est),togParc:()=>setL({parc:!L.parc,est:false}),togEst:()=>setL({est:!L.est,parc:false}),isParc:L.parc,notParc:!L.parc,np:L.np+'x',quick,showEst:!L.parc,showParcT:!L.est,
    multiCardL:L.parc&&cards(S).length>1,lCards,
@@ -753,6 +765,7 @@ class Component extends DCLogic {
    favList:FL.map(c=>{const on=S.favs.indexOf(c.id)>=0;return {n:c.n,on:on?'on':'',p:()=>this.up(s=>{if(on)s.favs=s.favs.filter(x=>x!==c.id);else if(s.favs.length<5)s.favs.push(c.id)})}}),
    favOpen:!!S.favOpen,togFav:()=>set({favOpen:!S.favOpen}),
    alertPct:String(S.alertPct),setAlert:e=>set({alertPct:e.target.value}),
+   resCat:S.resMode!=='pool'?'on':'',resPool:S.resMode==='pool'?'on':'',setResCat:()=>this.up(s=>{s.resMode='cat'}),setResPool:()=>this.up(s=>{s.resMode='pool'}),
    redo:()=>set({scr:'onb',step:0}),adv1:()=>this.advance(1),adv7:()=>this.advance(7),demoDate:'Data simulada: '+ddmm(S.today)+'/'+S.today.slice(0,4)+' · mês '+ml(M),
    plat:{newE:PL.newE,setNewE:e=>pset({newE:e.target.value}),invite:()=>this.pd(P=>platInvite(P,PL.newE,hojeT),'Convite enviado para '+(PL.newE||'').trim().toLowerCase()+'. Vale por '+INV_DIAS+' dias.'),
     fams:famRows,nAtivas:PL.fams.filter(f=>f.st==='ativa').length+' ativa(s) · '+PL.fams.filter(f=>f.st==='suspensa').length+' suspensa(s) · '+PL.fams.filter(f=>f.st==='convite').length+' convite(s)',
@@ -773,7 +786,20 @@ class Component extends DCLogic {
    showCov,covV,covGo:()=>this.covOk(false),covDebt:()=>this.covOk(true),covCancel:()=>set({modal:'lconf',covPend:null,covVal:{},covSel:{}}),
    showPdef,pdefTxt:'Seu orçamento supera sua renda mensal em '+brl(Math.max(0,over))+'.',pdefSub:'Os valores mensais das categorias somam '+brl(allocN)+' e sua renda mensal considerada é '+brl(rd)+'. O orçamento não pode passar da renda: reduza as categorias no Padrão (ou corrija as receitas, se estiverem erradas). Até lá, só Lançar, Padrão e Receitas ficam disponíveis.',
    pdefFix:()=>set({pg:'padrao'}),pdefOk:()=>set({pg:'rd'}),
-   showAlert,alertOk:()=>set({alertOn:false}),alertSaldo:()=>set({alertOn:false,pg:'saldo'}),
+   showAlert,alertOk:()=>set({alertOn:false}),alertSaldo:()=>set({alertOn:false,pg:'saldo'}),alertM:AL.fut?ml(AL.fut.m):'',alertF:AL.fut?brl(-AL.fut.folga):'',alertProj:()=>set({alertOn:false,pg:'proj'}),
+   showReb,...(()=>{if(!showReb)return {};const m0=rebModel(S,DA,'res'),st=S.rebStage==='disp'||!m0.srcs.length?'disp':'res',m=st==='res'?m0:rebModel(S,DA,'disp');
+    const V=S.rebV||{},sel=S.rebSel||{},used=sumBy(m.srcs,s=>V[s.c]||0),avail=sumBy(m.srcs,s=>s.cap),falta=Math.max(0,m.need-used),pouco=avail<m.need,ok=falta===0||used>=avail,nSel=Object.keys(sel).filter(k=>sel[k]).length,isR=st==='res';
+    const dispAll=isR?sumBy(S.cats,c=>DA[c.id].D):0;
+    return {rebTit:isR?'Orçamento negativo':'Reduzir o disponível',rebIntro:isR?'Você prometeu '+brl(m.need)+' a mais do que tem e vai receber neste mês. Reduza reservas para reequilibrar.':'As reservas não bastaram. Faltam '+brl(m.need)+': escolha de quais categorias sai a redução do disponível deste mês.',
+     rebNeed:brl(m.need),rebFalta:brl(falta),rebFc:falta?'#ff5a5a':'#22c55e',rebOk:ok,rebNo:!ok,rebPouco:pouco,
+     rebPoucoT:isR?'Mesmo zerando todas as reservas ('+brl(avail)+'), ainda faltam '+brl(m.need-avail)+': será necessário reduzir do disponível. Ao confirmar, a próxima tela mostra o disponível de cada categoria.':'Mesmo zerando todo o disponível ('+brl(avail)+'), ainda faltam '+brl(m.need-avail)+'. O orçamento continuará negativo.',
+     rebGoT:isR?(pouco&&dispAll>0?'Reduzir reservas e seguir para o disponível':'Reduzir reservas'):'Reduzir o disponível',rebCapC:isR?'#4ade80':'#7dd3fc',
+     rebTot:()=>this.setState({rebV:rebFill(m)}),rebSelB:()=>{if(!nSel)return this.toast('Marque as bolinhas das categorias que podem ser reduzidas.');this.setState({rebV:rebFill(m,sel)})},
+     rebHelp:'Para usar só algumas '+(isR?'reservas':'categorias')+', marque as bolinhas e toque em “Proporcional (marcadas)”. Também dá para digitar os valores.',
+     rebL:m.srcs.map(s=>({n:cn(s.c),cap:(isR?'reserva ':'disponível ')+brl(s.cap),on:sel[s.c]?'on':'',tg:()=>this.setState(x=>({rebSel:Object.assign({},x.rebSel,{[s.c]:!sel[s.c]})})),val:V[s.c]?cStr(V[s.c]):'',ch:e=>{const v=Math.max(0,Math.min(toC(e.target.value),s.cap));this.setState(x=>({rebV:Object.assign({},x.rebV,{[s.c]:v})}))}})),
+     rebGo:()=>{if(!ok)return;const ts=Date.now(),next=isR&&pouco&&dispAll>0;this.up(s=>{Object.keys(V).forEach(c=>{if(V[c]>0)put(s,isR?{id:uid('rb'),t:'rini',dt:s.today,c,v:-V[c],d:'Reequilíbrio do orçamento',ts}:{id:uid('rd'),t:'xr',toD:1,cut:1,dt:s.today,c,v:-V[c],d:'Reequilíbrio do orçamento (disponível)',ts})});s.rebV=null;s.rebSel=null;s.rebStage=next?'disp':null;s.rebOpen=next});
+      this.toast((isR?'Reservas reduzidas':'Disponível reduzido')+' em '+brl(used)+'.'+(next?' Agora, o disponível.':''));if(next)setTimeout(()=>{try{document.querySelectorAll('.sh').forEach(e=>{e.scrollTop=0})}catch(_){}},50)},
+     rebKeep:()=>this.setState({rebOpen:false,rebV:null,rebSel:null,rebStage:null,rebAck:{d:S.today,need:m.need}})}})(),
    showPlan,planTxt:planDue?'“'+planDue.x.d+'” estava previsto para '+ddmm(planDue.dt)+'. Aconteceu?':'',planYes:()=>planDue&&this.realizar(planDue),planNo:()=>{const k=planDue.k+planDue.x.id+(planDue.Y||'');this.up(s=>{s.planSn=s.planSn||{};s.planSn[k]=addDays(s.today,7)})},
    mEstp:S.modal==='estp',estpN:S.estp?(S.parcs.find(q=>q.id===S.estp.id)||{}).d:'',estA:S.estp&&S.estp.opt==='A'?'sel':'',estB:S.estp&&S.estp.opt==='B'?'sel':'',pickA:()=>this.setState(s=>({estp:Object.assign({},s.estp,{opt:'A'})})),pickB:()=>this.setState(s=>({estp:Object.assign({},s.estp,{opt:'B'})})),estpOk:()=>this.estParcOk(),
    mImp:S.modal==='imp',impV:(()=>{const r=S.imp;if(!r)return {res:[],plan:[],hist:'',estF:[],hasEstF:false,estFT:'',disp:[],hasDisp:false,dispQ:'',fat:[],hasFat:false,histNeg:'',histSub:'',fora:'',hasFora:false,err:'',hasErr:false};const g={};r.hist.forEach(x=>{g[x.n]=(g[x.n]||0)+1});

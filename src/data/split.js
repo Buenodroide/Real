@@ -3,7 +3,7 @@
 
 // Configuração da família: um documento por família (family_state.doc).
 export const FAMILY_KEYS = [
-  'scr', 'vir', 'vir0', 'virN', 'vh', 'since', 'alertPct', 'lastL',
+  'scr', 'vir', 'vir0', 'virN', 'vh', 'since', 'alertPct', 'resMode', 'onbDt', 'lastL',
   'genres', 'cats', 'top', 'banks', 'pays', 'fontes', 'extras', 'progs', 'parcs', 'gp', 'ia', 'sugIA',
   'snz', 'skip', 'ack', 'planSn', 'favs', 'infMap', 'lpg', 'lsn', 'hist0', 'histAte', 'rat',
 ];

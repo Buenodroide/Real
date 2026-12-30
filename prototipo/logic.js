@@ -165,22 +165,33 @@ function previsao(S,DA,extra){const PO=planOcc(S),M=M0(S),CV=cover(S,DA);let sal
   ent=m===M?sumBy(aguard(S),o=>o.v):sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+xincAt(S,m);
   S.cats.forEach(c=>{const sp=split(c.id,m),o=sp.card+sp.cash,P=m===M?DA[c.id].D:c.vn;card+=sp.card;cus+=sp.cash+(c.auto?0:Math.max(0,P-o))});
   card+=estBFut(S,m);cus+=m===M?CV.Fa:m===M+1?CV.Fp+prevCard:prevCard;prevCard=card;
-  S.cats.forEach(c=>{acc+=proj(S,DA,c,m,0,extra,PO)});saldo+=ent-cus;out.push({m,ent,cus,acc,saldo})}return out}
+  let accP=0;S.cats.forEach(c=>{const v=proj(S,DA,c,m,0,extra,PO);acc+=v;accP+=Math.max(0,v)});if(S.resMode==='pool')accP=Math.max(0,acc);saldo+=ent-cus;
+  // folga no fim do mês: caixa previsto − reservas (por categoria: só servem às próprias despesas, negativas contam zero; em conjunto: o total) − cartão ainda a pagar
+  const dev=card+(m===M?CV.Fp:0);out.push({m,ent,cus,acc,saldo,accP,dev,folga:saldo-accP-dev})}return out}
+// folga futura: o pior fim de mês dos próximos 18 (receitas e despesas anuais, programados, parcelas e planejados incluídos)
+function folgaFut(S,DA){const pv=previsao(S,DA);let w=pv[0];pv.forEach(r=>{if(r.folga<w.folga)w=r});const neg=pv.find(r=>r.folga<0)||null;return {pv,min:w,neg}}
 
 // parcelas ainda por vir de compras estornadas em que o cartão devolveu o valor total (já pagas pelo crédito na fatura)
 function estBFut(S,m){let s=0;S.parcs.forEach(p=>{if(!p.estB)return;for(let k=0;k<p.n;k++){const dt=addMonths(p.dt,k);if(dt<=S.today)continue;if(m==null||mOf(S,dt)===m)s+=inst(p,k)}});return s}
 // ----- folga e alerta -----
 // Folga = saldo nas instituições − reservas (negativas contam zero) − disponível do mês − faturas fechadas não pagas − fatura aberta − parcelas futuras já cobertas por crédito de estorno
 function cover(S,DA){DA=DA||der(S);const M=M0(S);const saldo=sumBy(S.banks,b=>bankBal(S,b.id).tot);
- let R=0,D=0,pp=0,ppD=0;S.cats.forEach(c=>{const x=DA[c.id];R+=Math.max(0,x.R);D+=x.D;
+ let R=0,Rs=0,D=0,pp=0,ppD=0;S.cats.forEach(c=>{const x=DA[c.id];R+=Math.max(0,x.R);Rs+=x.R;D+=x.D;
   const p=sumBy(S.progs.filter(q=>q.act!==false&&q.c===c.id&&M>=q.L0&&occ(S,M,q.dia)>S.today),q=>q.v);pp+=p;ppD+=Math.min(x.D,p)});
+ // reservas em conjunto (Config): a reserva negativa de uma categoria é compensada pelas outras
+ if(S.resMode==='pool')R=Math.max(0,Rs);
  let Fa=0,Fp=0;allCards(S).forEach(cd=>{const s=cardSt(S,cd);Fa+=s.Fa;Fp+=s.Fp});
  const Ce=estBFut(S),P=sumBy(S.cats,c=>c.v),folga=saldo-R-D-Fa-Fp-Ce,pct=P>0?folga/P*100:100;
  return {saldo,R,D,Fa,Fp,Ce,pp,ppD,ppR:pp-ppD,P,folga,pct}}
-function alertSt(S,DA){const CV=cover(S,DA),M=M0(S),ag=aguard(S),wait=S.today<addDays(wS(S,M),15),lim=+S.alertPct;
- const agV=sumBy(ag,o=>o.net);
- if(wait)return {show:!ag.length&&CV.pct<lim,wait:true,ag,agV,CV,pctW:CV.pct};
- const pctW=CV.P>0?(CV.folga+agV)/CV.P*100:100;return {show:pctW<lim,wait:false,ag,agV,CV,pctW}}
+// saúde do orçamento: este mês (dinheiro nos bancos + receitas ainda previstas − tudo o que já tem destino) e os próximos 18 meses
+function alertSt(S,DA){DA=DA||der(S);const CV=cover(S,DA),ag=aguard(S),agV=sumBy(ag,o=>o.net),hj=CV.folga+agV,FF=folgaFut(S,DA),now=hj<0,fut=!now&&FF.neg?FF.neg:null;
+ return {CV,ag,agV,hj,FF,now,fut,show:now||!!fut,wait:false,pctW:CV.P>0?hj/CV.P*100:100}}
+// reequilíbrio: de quais reservas sai o que falta (proporcional a todas ou só às marcadas); nunca passa do que cada reserva tem
+// etapa 'res': reduz reservas; etapa 'disp' (quando as reservas não bastam): reduz o disponível do mês
+function rebModel(S,DA,st){DA=DA||der(S);const A=alertSt(S,DA),need=Math.max(0,-A.hj),k=st==='disp'?'D':'R';
+ const srcs=S.cats.filter(c=>DA[c.id][k]>0).map(c=>({c:c.id,cap:DA[c.id][k]})).sort((a,b)=>b.cap-a.cap);return {need,srcs,A,st:st==='disp'?'disp':'res'}}
+function rebFill(m,sel){const L=sel?m.srcs.filter(s=>sel[s.c]):m.srcs,tot=sumBy(L,s=>s.cap),take=Math.min(m.need,tot),V={};let acc=0;
+ L.forEach((s,i)=>{const v=i===L.length-1?take-acc:Math.floor(take*s.cap/(tot||1));if(v>0){V[s.c]=Math.min(v,s.cap);acc+=V[s.c]}});return V}
 // renda considerada no orçamento: receitas mensais + (receitas anuais − parte já destinada) ÷ 12
 const renda=S=>sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+Math.round(sumBy(S.extras,e=>e.v-xDest(e))/12);
 // categorias com valor mensal em porcentagem da renda do mês:
@@ -192,7 +203,7 @@ const renda=S=>sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+Math.round(sumBy(
 // reserva; sem, entra no disponível do mês (o que sobrar vai para a reserva na virada).
 const numPct=s=>{const x=+String(s==null?'':s).trim().replace('%','').replace(',','.');return isFinite(x)?Math.round(x*100)/100:NaN};
 const pctTxt=p=>String(p).replace('.',',')+'%';
-const recebidoMes=(S,L)=>sumBy(S.led.filter(e=>e.t==='rec'&&mOf(S,e.dt)===L),e=>e.v)-sumBy(S.led.filter(e=>e.t==='xr'&&mOf(S,e.dt)===L),e=>e.v);
+const recebidoMes=(S,L)=>sumBy(S.led.filter(e=>e.t==='rec'&&mOf(S,e.dt)===L),e=>e.v)-sumBy(S.led.filter(e=>e.t==='xr'&&!e.cut&&mOf(S,e.dt)===L),e=>e.v);
 const esperadoMes=(S,L)=>sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+sumBy(S.extras,e=>{const Y=Math.floor(L/12);return [Y-1,Y,Y+1].some(y=>y>=e.y0&&mOf(S,y+'-'+e.md)===L)?e.v-xDest(e):0});
 const pctDe=(c,base)=>Math.round(base*c.pct/100);
 function aplicaPct(S){const M=M0(S),esp=esperadoMes(S,M),rec=recebidoMes(S,M);S.cats.forEach(c=>{if(!(c.pct>0))return;c.vn=pctDe(c,esp);if(M>=(c.pctL0||0))c.v=pctDe(c,rec)})}
@@ -212,7 +223,7 @@ function seed(){
  ['IPVA',120,'g3',1],['Gasolina/transporte/uber',450,'g3'],['Seguro veicular',180,'g3',1],['Manutenção Veicular',100,'g3',1],
  ['Imprevisto',100,'g4',1],['Manutenção da casa',80,'g4',1],['Farmácia',100,'g4',1],['Festas de fim de ano',60,'g4',1],['Eventos recorrentes',60,'g4',1],['Feriado',50,'g4',1],['Gastos no trabalho',50,'g4',1],
  ['Gasto particular PESSOA 1',200,null],['Gasto particular PESSOA 2',200,null],['Lazer da família',300,null],['Academia / Esportes',200,null],['Anuidade cartão de crédito',0,'g2',1]];
- const S={scr:'onb',step:0,pg:'plano',vir:27,today:'2026-12-17',since:'2026-11-27',alertPct:10,
+ const S={scr:'onb',step:0,pg:'plano',vir:27,today:'2026-12-17',since:'2026-11-27',alertPct:10,resMode:'cat',
   genres:[{id:'g1',n:'Moradia'},{id:'g2',n:'Contas'},{id:'g3',n:'Transporte'},{id:'g4',n:'Fundo de reserva'}],
   open:{},openOb:{},openL:{},
   cats:C.map((c,i)=>(DEMO_VN['c'+(i+1)]=c[1]*100,{id:'c'+(i+1),n:c[0],v:c[1]*100,vn:c[1]*100,g:c[2],auto:!!c[3],r0:String(c[1]/10).replace('.',','),s0:'0'})),

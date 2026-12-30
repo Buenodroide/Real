@@ -82,8 +82,8 @@ let c=mk();
  ok('14a. Mudança no Padrão (Compras 600→700) só vale após a virada',v0===60000&&c3.state.cats[0].v===70000);
  ok('14b. Na virada, cada categoria recebeu um único registro de sobra (P − gasto), com identificação categoria + mês',vir.length===c3.state.cats.length&&new Set(vir.map(e=>e.id)).size===vir.length,vir.length+' registros')}
 // ===== 15. Alerta: espera 15 dias após a virada, depois conta receitas previstas =====
-{const c4=mk();const A=alertSt(c4.state);ok('15a. Dia 17/12 (21 dias após a virada de 27/11): alerta usa folga + receitas previstas para o mês, sem esperar confirmação',!A.wait&&A.show===(A.pctW<10),'folga '+A.CV.pct.toFixed(1)+'%, com receitas previstas '+A.pctW.toFixed(1)+'%');
- const c5=mk();c5.up(s=>{s.today='2026-12-28'});const A5=alertSt(c5.state);ok('15b. Dia 28/12 (1 dia após a virada): o alerta espera todas as receitas do novo mês',A5.wait,'aguardando: '+A5.ag.map(o=>o.x.n).join(', '))}
+{const c4=mk();const A=alertSt(c4.state);ok('15a. Orçamento do mês = dinheiro nos bancos + receitas ainda previstas − tudo o que já tem destino; negativo só abaixo de zero',A.hj===A.CV.folga+A.agV&&A.now===(A.hj<0),'sobra '+B(A.hj));
+ const c5=mk();c5.up(s=>{s.today='2026-12-28'});const A5=alertSt(c5.state);ok('15b. Depois da virada, as receitas do novo mês contam como previstas (sem esperar confirmação)',A5.ag.length>0&&A5.hj===A5.CV.folga+A5.agV,'previstas: '+A5.ag.map(o=>o.x.n).join(', '))}
 // ===== 16. Orçamento acima da renda =====
 {const c6=mk();ok('16a. Renda = mensais + (extras − destinado) ÷ 12',renda(c6.state)===550000+Math.round((250000+100000+166667+180000+250000-210000-100000)/12),B(renda(c6.state)));
  c6.up(s=>{s.cats[2].vn+=150000});c6.state.rec=false;c6.state.ack={};c6.state.led.push(...[]);coverAll(c6);const v=c6.renderVals();ok('16b. Soma do Padrão do próximo mês acima da renda abre o pop-up (sem interromper formulário/Lançar)',v.showPdef,v.pdefTxt)}
@@ -492,4 +492,39 @@ let c=mk();
  c.ratCovFill('maior');c.ratFillSend();ok('41e. Envio guarda respostas e coberturas',c.state.rat.lote.st==='respondido'&&sumBy(Object.values(c.state.rat.lote.cov),x=>x)===3000);
  const R0=der(c.state)[m.srcs[0].c].R;c.ratExtPrev();c.ratExtOk();const D2=der(c.state);
  ok('41f. Extrair lança a compra no cartão e aplica a cobertura escolhida (sem déficit sobrando)',D2[pobre.id].R>=0&&c.state.led.some(e=>/^rat:/.test(e.id)&&e.card)&&D2[m.srcs[0].c].R===R0-3000&&c.state.rat.open===false,D2[pobre.id].R+' / '+R0+'→'+D2[m.srcs[0].c].R)}
+// 42. Folga futura
+{const c=mk();c.state.rec=false;const S=c.state,DA=der(S),CV=cover(S,DA),F=folgaFut(S,DA),agV=sumBy(alertSt(S,DA).ag,o=>o.net);
+ ok('42a. Folga futura: 18 meses, o pior é o menor fim de mês',F.pv.length===18&&F.pv.every(r=>r.folga>=F.min.folga),B(F.min.folga)+' em '+ml(F.min.m));
+ const r0=F.pv[0];ok('42b. Fim do mês atual = caixa previsto − reservas positivas − cartão a pagar',r0.folga===r0.saldo-r0.accP-r0.dev,B(r0.folga));
+ const base=F.pv.map(r=>r.folga);c.up(s=>{s.ia.push({id:'ia42',d:'Viagem teste',c:s.cats[0].id,v:5000000,p:1,dt:addMonths(s.today,3),f:s.pays[0].id})});
+ const F2=folgaFut(c.state,der(c.state));ok('42c. Uma despesa anual grande no futuro derruba a folga futura daquele mês em diante',F2.min.folga<F.min.folga&&F2.neg!=null,B(F.min.folga)+' → '+B(F2.min.folga)+' em '+ml(F2.min.m));
+ c.state.ia=c.state.ia.filter(x=>x.id!=='ia42');const sem=clone(c.state);sem.extras=[];const F4=folgaFut(sem,der(sem));
+ ok('42d. Receitas anuais entram na folga futura (sem elas, a folga de algum mês cai)',!c.state.extras.length||F4.pv.some((r,i)=>r.folga<F.pv[i].folga),B(F4.min.folga));
+}
+// 43. Orçamento negativo: reequilibrar reduzindo reservas
+{const c=mk();c.state.rec=false;coverAll(c);const A0=alertSt(c.state),drop=A0.hj+Math.floor(A0.CV.R/2);c.up(s=>{s.led.push({id:'adj43',t:'adj',dt:s.today,b:s.banks[0].id,v:-drop,d:'teste'})});
+ const S=c.state,m=rebModel(S);ok('43a. Inquilino não pagou e o saldo caiu: o orçamento do mês fica negativo',m.need>0&&m.A.now,'falta '+B(m.need));
+ const V=rebFill(m);ok('43b. Proporcional (todas): soma exatamente o que falta e nenhuma reserva passa do que tem',sumBy(Object.values(V),x=>x)===Math.min(m.need,sumBy(m.srcs,s=>s.cap))&&m.srcs.every(s=>(V[s.c]||0)<=s.cap),Object.keys(V).length+' reservas');
+ const sel={};sel[m.srcs[0].c]=1;sel[m.srcs[1].c]=1;const V2=rebFill(m,sel);ok('43c. Proporcional (marcadas): só as marcadas são reduzidas',Object.keys(V2).every(k=>sel[k]),Object.keys(V2).join(','));
+ c.setState({covPend:null,modal:null,rebOpen:true});let w=c.renderVals();w.rebTot();w=c.renderVals();w.rebGo();const A2=alertSt(c.state);
+ ok('43d. Depois de reduzir as reservas, o orçamento do mês volta a zero ou mais',m.need>sumBy(m.srcs,s=>s.cap)||A2.hj>=0,B(A2.hj));
+ const c2=mk();c2.state.rec=false;coverAll(c2);c2.up(s=>{s.banks.forEach(b=>s.led.push({id:'adj43'+b.id,t:'adj',dt:s.today,b:b.id,v:-80000,d:'teste'}))});c2.setState({covPend:null,modal:null});let v=c2.renderVals();
+ if(v.showReb){v.rebKeep();v=c2.renderVals();ok('43e. “Continuar negativo” fecha o aviso até o dia seguinte',!v.showReb,'ok')}else ok('43e. (outro aviso na frente)',true)}
+// 44. Uso das reservas (Config): por categoria ou em conjunto
+{const c=mk();c.state.rec=false;const S=c.state;S.led.push({id:'neg44',t:'rini',dt:S.today,c:S.cats[0].id,v:-(der(S)[S.cats[0].id].R+5000),d:'teste'});
+ const DA=der(S),A1=alertSt(S,DA);S.resMode='pool';const A2=alertSt(S,DA),Rs=sumBy(S.cats,x=>DA[x.id].R);
+ ok('44a. Padrão: cada reserva só paga a própria categoria (negativa conta zero)',A1.CV.R===sumBy(S.cats,x=>Math.max(0,DA[x.id].R)),B(A1.CV.R));
+ ok('44b. Em conjunto: a falta de uma reserva é compensada pelas outras',A2.CV.R===Math.max(0,Rs)&&A2.hj===A1.hj+(A1.CV.R-A2.CV.R)&&A2.hj>A1.hj,B(A1.hj)+' → '+B(A2.hj));
+ const F1=A1.FF.pv,F2=A2.FF.pv;ok('44c. Em conjunto, os próximos meses usam o total das reservas',F2.every((r,i)=>r.accP===Math.max(0,r.acc)&&r.folga>=F1[i].folga),'ok');
+ S.resMode='cat';ok('44d. Volta ao padrão ao trocar de novo',alertSt(S).hj===A1.hj,'ok')}
+// 45. Reservas não bastam: reequilíbrio segue para o disponível
+{const c=mk();c.state.rec=false;coverAll(c);const A0=alertSt(c.state),drop=A0.hj+A0.CV.R+Math.floor(A0.CV.D/2);const L0=M0(c.state),rec0=recebidoMes(c.state,L0);
+ c.up(s=>{s.led.push({id:'adj45',t:'adj',dt:s.today,b:s.banks[0].id,v:-drop,d:'teste'})});c.setState({covPend:null,modal:null,rebOpen:true});
+ let w=c.renderVals();ok('45a. Reservas não bastam: o aviso diz que será necessário reduzir do disponível',w.showReb&&w.rebPouco&&/reduzir do disponível/.test(w.rebPoucoT)&&/seguir para o disponível/.test(w.rebGoT),w.rebPoucoT);
+ w.rebTot();w=c.renderVals();w.rebGo();w=c.renderVals();
+ ok('45b. Depois de zerar as reservas, abre a tela do disponível',w.showReb&&w.rebTit==='Reduzir o disponível'&&w.rebL.length>0&&sumBy(c.state.cats,x=>Math.max(0,der(c.state)[x.id].R))===0,w.rebIntro);
+ const sel={};sel[c.state.cats.find(x=>der(c.state)[x.id].D>0).id]=1;c.setState({rebSel:sel});w=c.renderVals();w.rebSelB();w=c.renderVals();
+ const marc=Object.keys(c.state.rebV||{});ok('45c. Proporcional (marcadas) no disponível usa só as marcadas',marc.every(k=>sel[k]),marc.join(','));
+ w.rebTot();w=c.renderVals();w.rebGo();const A2=alertSt(c.state);
+ ok('45d. Reduzido o disponível, o orçamento do mês volta a zero; não conta como gasto nem mexe nas receitas',A2.hj>=0&&recebidoMes(c.state,L0)===rec0&&!c.renderVals().showReb,B(A2.hj))}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;
