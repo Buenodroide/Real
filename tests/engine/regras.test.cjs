@@ -510,4 +510,11 @@ let c=mk();
  ok('43d. Depois de reduzir as reservas, o orçamento do mês volta a zero ou mais',m.need>sumBy(m.srcs,s=>s.cap)||A2.hj>=0,B(A2.hj));
  const c2=mk();c2.state.rec=false;coverAll(c2);c2.up(s=>{s.banks.forEach(b=>s.led.push({id:'adj43'+b.id,t:'adj',dt:s.today,b:b.id,v:-80000,d:'teste'}))});c2.setState({covPend:null,modal:null});let v=c2.renderVals();
  if(v.showReb){v.rebKeep();v=c2.renderVals();ok('43e. “Continuar negativo” fecha o aviso até o dia seguinte',!v.showReb,'ok')}else ok('43e. (outro aviso na frente)',true)}
+// 44. Uso das reservas (Config): por categoria ou em conjunto
+{const c=mk();c.state.rec=false;const S=c.state;S.led.push({id:'neg44',t:'rini',dt:S.today,c:S.cats[0].id,v:-(der(S)[S.cats[0].id].R+5000),d:'teste'});
+ const DA=der(S),A1=alertSt(S,DA);S.resMode='pool';const A2=alertSt(S,DA),Rs=sumBy(S.cats,x=>DA[x.id].R);
+ ok('44a. Padrão: cada reserva só paga a própria categoria (negativa conta zero)',A1.CV.R===sumBy(S.cats,x=>Math.max(0,DA[x.id].R)),B(A1.CV.R));
+ ok('44b. Em conjunto: a falta de uma reserva é compensada pelas outras',A2.CV.R===Math.max(0,Rs)&&A2.hj===A1.hj+(A1.CV.R-A2.CV.R)&&A2.hj>A1.hj,B(A1.hj)+' → '+B(A2.hj));
+ const F1=A1.FF.pv,F2=A2.FF.pv;ok('44c. Em conjunto, os próximos meses usam o total das reservas',F2.every((r,i)=>r.accP===Math.max(0,r.acc)&&r.folga>=F1[i].folga),'ok');
+ S.resMode='cat';ok('44d. Volta ao padrão ao trocar de novo',alertSt(S).hj===A1.hj,'ok')}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;

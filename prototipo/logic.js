@@ -165,8 +165,8 @@ function previsao(S,DA,extra){const PO=planOcc(S),M=M0(S),CV=cover(S,DA);let sal
   ent=m===M?sumBy(aguard(S),o=>o.v):sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+xincAt(S,m);
   S.cats.forEach(c=>{const sp=split(c.id,m),o=sp.card+sp.cash,P=m===M?DA[c.id].D:c.vn;card+=sp.card;cus+=sp.cash+(c.auto?0:Math.max(0,P-o))});
   card+=estBFut(S,m);cus+=m===M?CV.Fa:m===M+1?CV.Fp+prevCard:prevCard;prevCard=card;
-  let accP=0;S.cats.forEach(c=>{const v=proj(S,DA,c,m,0,extra,PO);acc+=v;accP+=Math.max(0,v)});saldo+=ent-cus;
-  // folga no fim do mês: caixa previsto − reservas de cada categoria (só servem às próprias despesas; negativas contam zero) − cartão ainda a pagar
+  let accP=0;S.cats.forEach(c=>{const v=proj(S,DA,c,m,0,extra,PO);acc+=v;accP+=Math.max(0,v)});if(S.resMode==='pool')accP=Math.max(0,acc);saldo+=ent-cus;
+  // folga no fim do mês: caixa previsto − reservas (por categoria: só servem às próprias despesas, negativas contam zero; em conjunto: o total) − cartão ainda a pagar
   const dev=card+(m===M?CV.Fp:0);out.push({m,ent,cus,acc,saldo,accP,dev,folga:saldo-accP-dev})}return out}
 // folga futura: o pior fim de mês dos próximos 18 (receitas e despesas anuais, programados, parcelas e planejados incluídos)
 function folgaFut(S,DA){const pv=previsao(S,DA);let w=pv[0];pv.forEach(r=>{if(r.folga<w.folga)w=r});const neg=pv.find(r=>r.folga<0)||null;return {pv,min:w,neg}}
@@ -176,8 +176,10 @@ function estBFut(S,m){let s=0;S.parcs.forEach(p=>{if(!p.estB)return;for(let k=0;
 // ----- folga e alerta -----
 // Folga = saldo nas instituições − reservas (negativas contam zero) − disponível do mês − faturas fechadas não pagas − fatura aberta − parcelas futuras já cobertas por crédito de estorno
 function cover(S,DA){DA=DA||der(S);const M=M0(S);const saldo=sumBy(S.banks,b=>bankBal(S,b.id).tot);
- let R=0,D=0,pp=0,ppD=0;S.cats.forEach(c=>{const x=DA[c.id];R+=Math.max(0,x.R);D+=x.D;
+ let R=0,Rs=0,D=0,pp=0,ppD=0;S.cats.forEach(c=>{const x=DA[c.id];R+=Math.max(0,x.R);Rs+=x.R;D+=x.D;
   const p=sumBy(S.progs.filter(q=>q.act!==false&&q.c===c.id&&M>=q.L0&&occ(S,M,q.dia)>S.today),q=>q.v);pp+=p;ppD+=Math.min(x.D,p)});
+ // reservas em conjunto (Config): a reserva negativa de uma categoria é compensada pelas outras
+ if(S.resMode==='pool')R=Math.max(0,Rs);
  let Fa=0,Fp=0;allCards(S).forEach(cd=>{const s=cardSt(S,cd);Fa+=s.Fa;Fp+=s.Fp});
  const Ce=estBFut(S),P=sumBy(S.cats,c=>c.v),folga=saldo-R-D-Fa-Fp-Ce,pct=P>0?folga/P*100:100;
  return {saldo,R,D,Fa,Fp,Ce,pp,ppD,ppR:pp-ppD,P,folga,pct}}
@@ -220,7 +222,7 @@ function seed(){
  ['IPVA',120,'g3',1],['Gasolina/transporte/uber',450,'g3'],['Seguro veicular',180,'g3',1],['Manutenção Veicular',100,'g3',1],
  ['Imprevisto',100,'g4',1],['Manutenção da casa',80,'g4',1],['Farmácia',100,'g4',1],['Festas de fim de ano',60,'g4',1],['Eventos recorrentes',60,'g4',1],['Feriado',50,'g4',1],['Gastos no trabalho',50,'g4',1],
  ['Gasto particular PESSOA 1',200,null],['Gasto particular PESSOA 2',200,null],['Lazer da família',300,null],['Academia / Esportes',200,null],['Anuidade cartão de crédito',0,'g2',1]];
- const S={scr:'onb',step:0,pg:'plano',vir:27,today:'2026-12-17',since:'2026-11-27',alertPct:10,
+ const S={scr:'onb',step:0,pg:'plano',vir:27,today:'2026-12-17',since:'2026-11-27',alertPct:10,resMode:'cat',
   genres:[{id:'g1',n:'Moradia'},{id:'g2',n:'Contas'},{id:'g3',n:'Transporte'},{id:'g4',n:'Fundo de reserva'}],
   open:{},openOb:{},openL:{},
   cats:C.map((c,i)=>(DEMO_VN['c'+(i+1)]=c[1]*100,{id:'c'+(i+1),n:c[0],v:c[1]*100,vn:c[1]*100,g:c[2],auto:!!c[3],r0:String(c[1]/10).replace('.',','),s0:'0'})),

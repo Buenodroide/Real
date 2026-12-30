@@ -582,6 +582,7 @@ class Component extends DCLogic {
      dica:hj<0?'Você prometeu mais do que tem. Reduza reservas para reequilibrar.':FF.neg?'Seus planos passam do que você vai receber. Reduza valores planejados, despesas anuais ou parcelas antes de '+ml(FF.neg.m)+'.':'Tudo certo: seus gastos e planos cabem no que você tem e vai receber.',
      rows:[['Dinheiro nos bancos',CV.saldo]].concat(AL.agV?[['+ Receitas ainda previstas este mês',AL.agV]]:[],[['− Reservas das categorias',-CV.R],['− Disponível ainda a gastar no mês',-CV.D],['− Faturas dos cartões',-(CV.Fa+CV.Fp)]],CV.Ce?[['− Parcelas já cobertas por estorno',-CV.Ce]]:[]).map(r=>({l:r[0],v:brl(r[1])})),
      futRows:FF.pv.map(r=>({m:ml(r.m),v:(r.folga<0?'falta ':'sobra ')+brl(Math.abs(r.folga)),c:r.folga<0?Rd:'#9aa8ba'})),
+     resTxt:S.resMode==='pool'?'As reservas valem em conjunto (Config).':'A reserva de cada categoria só paga as despesas dela (Config).',
      detOn:!!S.covDet,detT:S.covDet?'Ocultar detalhes':'Ver detalhes',detTg:()=>this.setState({covDet:!S.covDet}),goProj:()=>this.setState({pg:'proj'})}})()};
   const agL=AL.ag.map(o=>({n:o.x.n,v:brl(o.v),q:ddmm(o.exp)+(o.k==='e'&&o.net!==o.v?' · '+brl(o.net)+' livres':'')}));
   const waitUntil=addDays(wS(S,M),15);
@@ -764,6 +765,7 @@ class Component extends DCLogic {
    favList:FL.map(c=>{const on=S.favs.indexOf(c.id)>=0;return {n:c.n,on:on?'on':'',p:()=>this.up(s=>{if(on)s.favs=s.favs.filter(x=>x!==c.id);else if(s.favs.length<5)s.favs.push(c.id)})}}),
    favOpen:!!S.favOpen,togFav:()=>set({favOpen:!S.favOpen}),
    alertPct:String(S.alertPct),setAlert:e=>set({alertPct:e.target.value}),
+   resCat:S.resMode!=='pool'?'on':'',resPool:S.resMode==='pool'?'on':'',setResCat:()=>this.up(s=>{s.resMode='cat'}),setResPool:()=>this.up(s=>{s.resMode='pool'}),
    redo:()=>set({scr:'onb',step:0}),adv1:()=>this.advance(1),adv7:()=>this.advance(7),demoDate:'Data simulada: '+ddmm(S.today)+'/'+S.today.slice(0,4)+' · mês '+ml(M),
    plat:{newE:PL.newE,setNewE:e=>pset({newE:e.target.value}),invite:()=>this.pd(P=>platInvite(P,PL.newE,hojeT),'Convite enviado para '+(PL.newE||'').trim().toLowerCase()+'. Vale por '+INV_DIAS+' dias.'),
     fams:famRows,nAtivas:PL.fams.filter(f=>f.st==='ativa').length+' ativa(s) · '+PL.fams.filter(f=>f.st==='suspensa').length+' suspensa(s) · '+PL.fams.filter(f=>f.st==='convite').length+' convite(s)',

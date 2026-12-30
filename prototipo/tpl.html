@@ -118,6 +118,11 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
   </sc-if>
   <sc-if value="{{s5}}" hint-placeholder-val="{{ false }}">
    <h2 class="br" style="font-size: 22px; margin: 8px 0 2px">Reservas e gastos deste mês</h2>
+    <div class="card"><div style="margin: 0"><b>Uso das reservas</b>
+     <p class="mut" style="margin: 2px 0 6px">Como o Real deve tratar as reservas ao dizer se o orçamento está saudável. Dá para trocar depois em Config.</p>
+     <button style="display: flex; align-items: flex-start; gap: 9px; width: 100%; text-align: left; min-height: 40px; padding: 4px 0" onClick="{{setResCat}}"><span class="dot {{resCat}}" style="margin-top: 2px"></span><span><b style="font-weight: 600">Cada reserva só paga a própria categoria</b><span class="mut" style="display: block">Exemplo: o dinheiro da gasolina não cobre compras. Mais rigoroso.</span></span></button>
+     <button style="display: flex; align-items: flex-start; gap: 9px; width: 100%; text-align: left; min-height: 40px; padding: 4px 0" onClick="{{setResPool}}"><span class="dot {{resPool}}" style="margin-top: 2px"></span><span><b style="font-weight: 600">As reservas valem em conjunto</b><span class="mut" style="display: block">A sobra de uma reserva compensa a falta em outra.</span></span></button>
+    </div></div>
    <p class="mut" style="margin: 0 0 4px">Verde: dinheiro que você já guardou para a categoria (exemplo: 10% do valor mensal). Branco: quanto já gastou na categoria neste mês, incluindo programados e parcelas já cobrados.</p>
    <p style="font-size: 12px; margin: 4px 0 0; color: {{obRBcol}}">{{obRB}}</p>
    <sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
@@ -564,7 +569,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
       <div class="mut" style="margin-top: 4px">Este mês: dinheiro nos bancos menos tudo o que já tem destino.</div>
       <sc-for list="{{cov.rows}}" as="r" hint-placeholder-count="7"><div style="display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: #9aa8ba; padding-top: 5px"><span>{{r.l}}</span><span class="num">{{r.v}}</span></div></sc-for>
       <div style="display: flex; justify-content: space-between; font-weight: 700; font-size: 13px; padding-top: 6px; margin-top: 4px; border-top: 1px solid #243142"><span>{{cov.hjL}}</span><span class="num" style="color: {{cov.hjC}}">{{cov.hjV}}</span></div>
-      <div class="mut" style="margin-top: 12px">Próximos meses: quanto sobra (ou falta) no fim de cada mês, já contando receitas e despesas anuais. A reserva de cada categoria só paga as despesas dela.</div>
+      <div class="mut" style="margin-top: 12px">Próximos meses: quanto sobra (ou falta) no fim de cada mês, já contando receitas e despesas anuais. {{cov.resTxt}}</div>
       <sc-for list="{{cov.futRows}}" as="r" hint-placeholder-count="12"><div style="display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; padding-top: 4px; color: {{r.c}}"><span>{{r.m}}</span><span class="num">{{r.v}}</span></div></sc-for>
       <button style="font-size: 12.5px; color: #3ee0d0; min-height: 32px; margin-top: 4px" onClick="{{cov.goProj}}">Abrir a Projeção</button>
      </sc-if>
@@ -610,6 +615,11 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
      <sc-for list="{{paysCfg}}" as="p" hint-placeholder-count="3"><div class="rw"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{p.col}}"></span><div style="flex: 1"><div>{{p.n}}</div><div class="mut">{{p.meta}}</div></div><button class="ib" aria-label="Editar" onClick="{{p.edit}}">PENCIL</button><button class="ib" aria-label="Excluir" onClick="{{p.del}}">XICON</button></div></sc-for>
      <button style="color: #3ee0d0; font-size: 13px; margin-top: 8px; min-height: 36px" onClick="{{newPay}}">+ Adicionar forma de pagamento</button>
     </div>
+    <div class="card"><div style="margin: 0"><b>Uso das reservas</b>
+     <p class="mut" style="margin: 2px 0 6px">Como o Real deve tratar as reservas ao dizer se o orçamento está saudável.</p>
+     <button style="display: flex; align-items: flex-start; gap: 9px; width: 100%; text-align: left; min-height: 40px; padding: 4px 0" onClick="{{setResCat}}"><span class="dot {{resCat}}" style="margin-top: 2px"></span><span><b style="font-weight: 600">Cada reserva só paga a própria categoria</b><span class="mut" style="display: block">Exemplo: o dinheiro da gasolina não cobre compras. Mais rigoroso.</span></span></button>
+     <button style="display: flex; align-items: flex-start; gap: 9px; width: 100%; text-align: left; min-height: 40px; padding: 4px 0" onClick="{{setResPool}}"><span class="dot {{resPool}}" style="margin-top: 2px"></span><span><b style="font-weight: 600">As reservas valem em conjunto</b><span class="mut" style="display: block">A sobra de uma reserva compensa a falta em outra.</span></span></button>
+    </div></div>
     <div class="card"><b>5 categorias favoritas</b><p class="mut" style="margin: 2px 0 4px">{{favCount}}</p>
      <button style="display: flex; align-items: center; gap: 6px; color: #8696aa; font-size: 13px; min-height: 36px" onClick="{{togFav}}">› Escolher categorias</button>
      <sc-if value="{{favOpen}}" hint-placeholder-val="{{ false }}"><div class="more"><sc-for list="{{favList}}" as="f" hint-placeholder-count="6"><button style="display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; text-align: left; font-size: 13.5px" onClick="{{f.p}}"><span class="dot {{f.on}}"></span>{{f.n}}</button></sc-for></div></sc-if>
