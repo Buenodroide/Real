@@ -442,4 +442,41 @@ let c=mk();
  ok('38c. Reservas, bancos e Análise de gastos não mudam (inclusive categoria que estava estourada)',c.state.cats.every(x=>D1[x.id].R===D0[x.id].R)&&D1[d.id].D===1000&&sumBy(c.state.banks,x=>bankBal(c.state,x.id).tot)===B0&&JSON.stringify(spendCM(c.state))===SP0);
  c.impPrev({real_import:1,categorias:[{n:a.n,disponivel:200}]});c.impOk();
  ok('38d. Reimportar ajusta de novo para o valor informado',der(c.state)[a.id].D===20000)}
+// ===== 39. Fatura aberta com previstas, excluir parcelamento e estorno indevido =====
+{const c=mk();c.props.eu={family_name:'Família Exemplo',role:'titular'};c.state.rec=false;coverAll(c);const cd=allCards(c.state)[0],cat=c.state.cats[2];
+ const T=c.state.today,K=kClose(cd,T);let dt=addDays(T,1);while(kClose(cd,dt)!==K||dt.slice(8)>'28')dt=addDays(dt,1);
+ const base=c.renderVals().credTot,id='pt1';c.up(s=>{s.parcs.push({id,d:'Teste prevista',c:cat.id,card:cd.id,v:30000,n:3,dt})});
+ const v=c.renderVals();
+ ok('39a. Fatura aberta soma a parcela que ainda vai cair nela (marcada como prevista)',toC(v.credTot.replace('R$','').trim())===toC(base.replace('R$','').trim())+10000&&v.cred.some(x=>/prevista/.test(x.d)),base+' → '+v.credTot);
+ const D0=der(c.state)[cat.id].D;
+ c.delParc(c.state.parcs.find(p=>p.id===id));c._cf();
+ ok('39b. Excluir parcelamento: some da lista e da fatura, sem crédito',!c.state.parcs.some(p=>p.id===id)&&c.renderVals().credTot===base&&!c.state.led.some(e=>/^est:parc:pt1/.test(e.id))&&der(c.state)[cat.id].D===D0);
+ const old=c.state.parcs.find(p=>p.card===cd.id&&c.state.led.some(e=>e.id==='parc:'+p.id+':0'&&kClose(cd,e.dt)!==kClose(cd,c.state.today)));
+ if(old){const n0=c.state.parcs.length;c.delParc(old);ok('39c. Parcelamento com parcela em fatura fechada não pode ser excluído (use Estornar)',c.state.parcs.length===n0&&c.state.modal!=='confirm')}
+ else ok('39c. Parcelamento com parcela em fatura fechada não pode ser excluído (sem caso no exemplo)',true)}
+{const c=mk();c.props.eu={family_name:'Família Exemplo',role:'titular'};c.state.rec=false;coverAll(c);const cd=allCards(c.state)[0],cat=c.state.cats[3];
+ const d0=addMonths(c.state.since,-1).slice(0,8)+'01';c.up(s=>{s.parcs.push({id:'pq1',d:'Cadastro errado',c:cat.id,card:cd.id,v:24000,n:3,dt:d0})});
+ c.state.estp={id:'pq1',opt:'A'};c.estParcOk();const R1=der(c.state)[cat.id].R,D1=der(c.state)[cat.id].D,F1=c.renderVals().credTot,hadCr=c.state.led.some(e=>e.id==='est:parc:pq1:0');
+ c.impPrev({real_import:1,corrigir_estornos_antes_do_inicio:true});const r=c.state.imp;c.impOk();
+ ok('39d. Corrigir estorno indevido: o crédito de parcela anterior ao Real sai da fatura; reserva e disponível ficam iguais',hadCr&&r.estF.length>=1&&r.estF.every(x=>/pq1/.test(x.id))&&!c.state.led.some(e=>e.id==='est:parc:pq1:0')&&der(c.state)[cat.id].R===R1&&der(c.state)[cat.id].D===D1&&toC(c.renderVals().credTot.replace('R$','').trim())===toC(F1.replace('R$','').trim())+sumBy(r.estF,x=>x.v),F1+' → '+c.renderVals().credTot)}
+// ===== 40. Disponível comprometido, associar ao gênero, anuais do ano, término de programado =====
+{const c=mk();c.state.rec=false;coverAll(c);const cat=c.state.cats.find(x=>der(c.state)[x.id].D>10000)||c.state.cats[2],T=c.state.today,M=M0(c.state);let dt=addDays(T,1);while(mOf(c.state,dt)!==M)dt=addDays(dt,-1);
+ let fu=addDays(T,1);if(mOf(c.state,fu)!==M)fu=null;
+ if(fu){const d0=der(c.state)[cat.id].D,l0=dLivre(c.state,der(c.state))[cat.id].D;c.up(s=>{s.parcs.push({id:'pc40',d:'Teste',c:cat.id,card:allCards(s)[0].id,v:5000,n:2,dt:fu})});
+  const DA=der(c.state),L=dLivre(c.state,DA)[cat.id];
+  ok('40a. Disponível desconta a parcela que ainda vai cair no mês (desde a virada)',DA[cat.id].D===d0&&L.D===Math.max(0,l0-2500)&&L.p>=2500,l0+' → '+L.D)}
+ else ok('40a. (sem dia futuro no mês do exemplo)',true);
+ const g=c.state.genres[0],solta=c.state.cats.find(x=>!x.g);c.setState({modal:'pick',pickG:g.id});const v=c.renderVals();
+ ok('40b. "+" do gênero lista só categorias sem gênero',v.pick.length===c.state.cats.filter(x=>!x.g).length&&v.pick.every(x=>x.cur==='sem gênero'),v.pick.length+' opções');
+ c.setState({modal:null});
+ const Yv=Math.floor(M/12);c.up(s=>{s.ia.push({id:'ia40',d:'IPVA teste',c:cat.id,v:120000,p:1,dt:(Yv)+'-'+String(((M%12)+1)).padStart(2,'0')+'-15',f:s.pays[0].id})});
+ const ia=c.renderVals().ia.filter(x=>/IPVA teste/.test(x.d));
+ ok('40c. Despesas anuais: só a ocorrência do ano vigente aparece; os anos futuros seguem na conta',ia.length===1&&ia[0].d==='IPVA teste '+Yv&&planOcc(c.state).filter(o=>o.x.id==='ia40').length>=3,ia.map(x=>x.d).join(', ')+' | '+planOcc(c.state).filter(o=>o.x.id==='ia40').map(o=>o.Y+':'+o.start).join(',')+' M='+M);
+ c.editProg(null);Object.assign(c.state.form.data,{d:'Curso 40',v:'300',dia:'5',L1:String(M+2)});c.save();const pr=c.state.progs.find(x=>x.d==='Curso 40');
+ ok('40d. Programado guarda o término escolhido',pr&&pr.L1===M+2);
+ const dAsk=dOf(M+1,10);c.state.today=addDays(dAsk,-1);ok('40e. Aviso de renovação não aparece antes do dia 10 do mês anterior ao término',!rnvDue(c.state).some(x=>x.id===pr.id));
+ c.state.today=dAsk;ok('40f. Aviso aparece a partir do dia 10 do mês anterior',rnvDue(c.state).some(x=>x.id===pr.id));
+ c.state.rnvL=String(M+8);c.state.modal=null;while(rnvDue(c.state)[0]&&rnvDue(c.state)[0].id!==pr.id)c.rnvOk(true);c.rnvOk(false);const pr2=c.state.progs.find(x=>x.id===pr.id);
+ ok('40g. Renovar estende o término e não pergunta de novo até o próximo término',pr2.L1===M+8&&!rnvDue(c.state).some(x=>x.id===pr.id));
+ c.state.today=dOf(M+7,10);c.rnvOk(true);ok('40h. Não renovar mantém o término e não pergunta de novo',c.state.progs.find(x=>x.id===pr.id).L1===M+8&&!rnvDue(c.state).some(x=>x.id===pr.id))}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;

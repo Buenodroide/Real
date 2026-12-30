@@ -188,13 +188,17 @@ try {
   await esperarBanco(async () => (await q1("select count(*)::int n from public.family_invites where family_id = $1 and status = 'pendente'", [ft])).n === 2, 'convites de membros');
 
   passo('editor aceita, lança, e o titular vê a mudança');
+  await pt.getByRole('button', { name: 'Plano $' }).first().click();
+  const totD = () => pt.getByText('D disponível', { exact: true }).first().locator('xpath=following-sibling::b').innerText();
+  const num = s => +s.replace(/\./g, '').replace(',', '.');
+  const d0 = num(await totD());
   const pe = await aceitarConviteComoMembro('editor1@exemplo.com', 'Edu');
   await responderReceitas(pe);
   await lancar(pe, ['1', '2', '0', '0'], 'Farmácia');
   await esperarBanco(async () => (await q1("select count(*)::int n from public.entries where family_id = $1 and t = 'buy'", [ft])).n === 2, 'compra do editor');
   await pt.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await pt.getByRole('button', { name: 'Plano $' }).first().click();
-  await pt.getByText('4.942', { exact: true }).first().waitFor({ timeout: 15000 });
+  await esperarBanco(async () => num(await totD()) === d0 - 12, 'titular vê o disponível cair R$ 12 (era ' + d0 + ')');
 
   passo('abrir o app de novo não grava nada');
   const antes = await q1('select version, rev from public.family_state where family_id = $1', [ft]);

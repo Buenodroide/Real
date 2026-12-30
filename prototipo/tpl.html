@@ -255,8 +255,9 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
    <!-- DESPESAS ANUAIS -->
    <sc-if value="{{pIa}}" hint-placeholder-val="{{ false }}">
     <p class="mut" style="margin: 0">Impostos e custos conhecidos cobrados uma vez por ano (podem ser parcelados). Repetem todo ano; “Realizar” abre o Lançar preenchido e encerra só a ocorrência do ano.</p>
+    <p style="margin: 8px 0 0; font-size: 12.5px; color: #3ee0d0">Mostrando só as de {{iaAno}}. Nos anos seguintes elas se repetem e entram nas projeções.</p>
     <sc-for list="{{ia}}" as="x" hint-placeholder-count="5">
-     <div class="card" style="display: flex; gap: 4px; align-items: flex-start"><div style="flex: 1"><b>{{x.d}}</b> <span class="mut">· {{x.c}}</span><div class="num br" style="font-size: 16px">{{x.v}}</div><div class="mut">{{x.pp}} · compra {{x.dt}} · <span style="color: {{x.fc}}">{{x.f}}</span></div><div style="font-size: 11.5px; color: #f5b942">{{x.ini}}</div><button class="b2" style="height: 34px; margin-top: 8px; color: #3ee0d0" onClick="{{x.real}}">Realizar</button></div>
+     <div class="card" style="display: flex; gap: 4px; align-items: flex-start"><div style="flex: 1"><b>{{x.d}}</b> <span class="mut">· {{x.c}}</span><div class="num br" style="font-size: 16px">{{x.v}}</div><div class="mut">{{x.pp}} · compra {{x.dt}} · <span style="color: {{x.fc}}">{{x.f}}</span></div><div style="font-size: 11.5px; color: #f5b942">{{x.ini}}</div><sc-if value="{{x.pend}}" hint-placeholder-val="{{ true }}"><button class="b2" style="height: 34px; margin-top: 8px; color: #3ee0d0" onClick="{{x.real}}">Realizar</button></sc-if><sc-if value="{{x.feito}}" hint-placeholder-val="{{ false }}"><div style="font-size: 11.5px; color: #22c55e; margin-top: 6px">✓ realizada</div></sc-if></div>
      <button class="ib" aria-label="Editar" onClick="{{x.edit}}">PENCIL</button><button class="ib" aria-label="Excluir" onClick="{{x.del}}">XICON</button></div>
     </sc-for>
     <button class="b2" style="width: 100%; margin-top: 12px; color: #3ee0d0" onClick="{{newIa}}">+ Nova despesa anual</button>
@@ -270,7 +271,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
      <sc-for list="{{hParc}}" as="h" hint-placeholder-count="5"><div class="th" style="text-align: {{h.al}}">{{h.l}}<span class="rz" onPointerDown="{{h.rz}}"></span></div></sc-for><div class="th"></div>
      <sc-for list="{{parcs}}" as="p" hint-placeholder-count="6">
       <span class="el" style="color: #cfd7e2; font-size: 12.5px">{{p.c}}</span><span class="num" style="text-align: right; font-weight: 600; font-size: 12.5px">{{p.v}}</span><span class="num" style="text-align: right; color: #8696aa; font-size: 12.5px">{{p.ult}}</span><span class="el" style="font-size: 12.5px">{{p.d}}</span><span class="num" style="text-align: right; color: #f5b942; font-weight: 600; font-size: 12.5px">{{p.r}}</span>
-      <span style="display: flex; align-items: center"><sc-if value="{{notAglParc}}" hint-placeholder-val="{{ true }}"><button class="ib" style="width: 30px" aria-label="Editar" onClick="{{p.edit}}">PENCIL</button><button style="font-size: 11.5px; color: #ff5a5a; padding: 4px 6px; min-height: 30px" onClick="{{p.est}}">Estornar</button></sc-if></span>
+      <span style="display: flex; align-items: center"><sc-if value="{{notAglParc}}" hint-placeholder-val="{{ true }}"><button class="ib" style="width: 30px" aria-label="Editar" onClick="{{p.edit}}">PENCIL</button><button style="font-size: 11.5px; color: #ff5a5a; padding: 4px 6px; min-height: 30px" onClick="{{p.est}}">Estornar</button><button class="ib" style="width: 26px; color: #6b7a8e" aria-label="Excluir parcelamento (cadastro por engano)" onClick="{{p.del}}">XICON</button></sc-if></span>
      </sc-for>
     </div></div>
     <button class="b2" style="width: 100%; margin-top: 12px; color: #3ee0d0" onClick="{{newParc}}">+ Novo parcelamento</button>
@@ -576,7 +577,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
    <sc-if value="{{pCred}}" hint-placeholder-val="{{ false }}">
     <sc-if value="{{multiCard}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px"><sc-for list="{{cardTabs}}" as="t" hint-placeholder-count="2"><button style="padding: 7px 12px; border-radius: 99px; background: #161f2b; border: 1px solid {{t.on}}; font-size: 13px" onClick="{{t.p}}">{{t.n}}</button></sc-for></div></sc-if>
     <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
-     <div class="card" style="margin: 0"><div class="mut">Fatura aberta (até agora)</div><b class="num br" style="font-size: 18px; color: #22c55e">{{credTot}}</b><div class="mut" style="font-size: 11px">{{credHead}}</div></div>
+     <div class="card" style="margin: 0"><div class="mut">Fatura aberta (até o fechamento)</div><b class="num br" style="font-size: 18px; color: #22c55e">{{credTot}}</b><div class="mut" style="font-size: 11px">{{credHead}}</div></div>
      <div class="card" style="margin: 0"><div class="mut">Fatura anterior</div><b class="num br" style="font-size: 18px">{{fatAnt}}</b><div class="mut" style="font-size: 11px">{{fatSt}}</div></div>
     </div>
     <div style="display: flex; align-items: center; justify-content: space-between; margin: 12px 0 4px">
@@ -585,7 +586,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
     </div>
     <div class="tw"><div class="gr" style="grid-template-columns: {{tCred}}">
      <sc-for list="{{hCred}}" as="h" hint-placeholder-count="3"><div class="th" style="text-align: {{h.al}}">{{h.l}}<span class="rz" onPointerDown="{{h.rz}}"></span></div></sc-for>
-     <sc-for list="{{cred}}" as="x" hint-placeholder-count="8"><span class="num" style="color: #8696aa; font-size: 13px">{{x.a}}</span><span style="padding: 5px 0; border-bottom: 1px solid #161f2a"><span class="el" style="display: block; font-size: 13px">{{x.b}}</span><span class="mut el" style="display: block; font-size: 11px">{{x.d}}</span></span><b class="num" style="text-align: right; font-size: 13px">{{x.v}}</b></sc-for>
+     <sc-for list="{{cred}}" as="x" hint-placeholder-count="8"><span class="num" style="color: #8696aa; font-size: 13px">{{x.a}}</span><span style="padding: 5px 0; border-bottom: 1px solid #161f2a"><span class="el" style="display: block; font-size: 13px">{{x.b}}</span><span class="mut el" style="display: block; font-size: 11px">{{x.d}}</span></span><b class="num" style="text-align: right; font-size: 13px; color: {{x.vc}}">{{x.v}}</b></sc-for>
     </div></div>
    </sc-if>
 
@@ -801,6 +802,17 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
  </div></div>
 </sc-if>
 
+<!-- pop-up de renovação de programado -->
+<sc-if value="{{showRnv}}" hint-placeholder-val="{{ false }}">
+ <div class="ov"><div class="sh">
+  <div class="mut">Programado · último pagamento em {{rnv.fim}}</div>
+  <p class="cq" style="margin: 8px 0 0">Deseja renovar <b>{{rnv.d}}</b> ({{rnv.v}} · {{rnv.c}})?</p>
+  <label><span class="lbl2">Renovar até</span><select class="in" value="{{rnv.val}}" onChange="{{rnv.ch}}"><sc-for list="{{rnv.opts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.n}}</option></sc-for></select></label>
+  <div class="yn"><button class="y" onClick="{{rnv.sim}}">Renovar</button><button class="n" onClick="{{rnv.nao}}">Não renovar</button></div>
+  <p style="font-size: 11.5px; color: #5f6d80; margin: 10px 0 0">“Não renovar” mantém o término em {{rnv.fim}}: depois disso o programado deixa de ser cobrado. Dá para mudar o término a qualquer momento em Programados › editar.</p>
+ </div></div>
+</sc-if>
+
 <!-- pop-up de recebimento -->
 <sc-if value="{{showRec}}" hint-placeholder-val="{{ false }}">
  <div class="ov"><div class="sh">
@@ -966,6 +978,8 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
    <sc-for list="{{impV.res}}" as="r" hint-placeholder-count="3"><div style="display: flex; gap: 8px; font-size: 12.5px; padding-top: 4px"><span class="el" style="flex: 1">{{r.n}}</span><span class="num mut">{{r.de}} →</span><b class="num" style="color: #39ff14">{{r.para}}</b></div></sc-for></div></sc-if>
   <sc-if value="{{impV.hasPlan}}" hint-placeholder-val="{{ false }}"><div class="card"><b>Valores planejados</b><p class="mut" style="margin: 2px 0 4px">{{impV.planQ}}</p>
    <sc-for list="{{impV.plan}}" as="r" hint-placeholder-count="3"><div style="display: flex; gap: 8px; font-size: 12.5px; padding-top: 4px"><span class="el" style="flex: 1">{{r.n}}</span><span class="num mut">{{r.de}} →</span><b class="num">{{r.para}}</b></div></sc-for></div></sc-if>
+  <sc-if value="{{impV.hasEstF}}" hint-placeholder-val="{{ false }}"><div class="card"><b>Créditos de estorno indevidos</b><p class="mut" style="margin: 2px 0 4px">Estornos de parcelas anteriores ao início do Real, que nunca foram lançadas aqui. O crédito sai da fatura aberta ({{impV.estFT}}); reservas e disponível ficam como estão.</p>
+   <sc-for list="{{impV.estF}}" as="r" hint-placeholder-count="3"><div style="display: flex; gap: 8px; font-size: 12.5px; padding-top: 4px"><span class="el" style="flex: 1">{{r.n}}</span><b class="num" style="color: #ff8a5a">{{r.v}}</b></div></sc-for></div></sc-if>
   <sc-if value="{{impV.hasDisp}}" hint-placeholder-val="{{ false }}"><div class="card"><b>Disponível</b><p class="mut" style="margin: 2px 0 4px">{{impV.dispQ}}</p>
    <sc-for list="{{impV.disp}}" as="r" hint-placeholder-count="3"><div style="display: flex; gap: 8px; font-size: 12.5px; padding-top: 4px"><span class="el" style="flex: 1">{{r.n}}</span><span class="num mut">{{r.de}} →</span><b class="num" style="color: #3ee0d0">{{r.para}}</b></div></sc-for></div></sc-if>
   <sc-if value="{{impV.hasFat}}" hint-placeholder-val="{{ false }}"><div class="card"><b>Fatura fechada</b><p class="mut" style="margin: 2px 0 4px">Entra no cartão como fatura a pagar: é paga pelo banco do cartão no vencimento e já conta nos compromissos (folga).</p>
@@ -1023,7 +1037,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
 <sc-if value="{{mPick}}" hint-placeholder-val="{{ false }}">
  <div class="ov"><div class="sh">
   <b class="br" style="font-size: 18px">Associar a “{{pickN}}”</b>
-  <p class="mut" style="margin: 2px 0 6px">Uma categoria pertence a um só gênero: se já estiver em outro, sai de lá.</p>
+  <p class="mut" style="margin: 2px 0 6px">Aparecem só as categorias sem gênero. Para mudar uma categoria de gênero, use Editar categoria.</p>
   <sc-for list="{{pick}}" as="p" hint-placeholder-count="5"><button class="rw" style="width: 100%; text-align: left; min-height: 42px" onClick="{{p.p}}"><span style="color: #3ee0d0; font-weight: 700">+</span><span class="el" style="flex: 1">{{p.n}}</span><span class="mut">{{p.cur}}</span></button></sc-for>
   <button class="b2" style="width: 100%; margin-top: 12px" onClick="{{close}}">Fechar</button>
  </div></div>
