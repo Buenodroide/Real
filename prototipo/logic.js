@@ -130,6 +130,19 @@ function pend0(S,c,PO,extra){const M=M0(S);let s=plannedAt(S,c,M,PO);
 function dLivre(S,DA,PO){PO=PO||planOcc(S);const o={};S.cats.forEach(c=>{const p=pend0(S,c.id,PO);o[c.id]={D:Math.max(0,DA[c.id].D-p),p}});return o}
 // programados a renovar: término definido, a partir do dia 10 do mês anterior ao último pagamento, uma vez por término
 const rnvDue=S=>S.progs.filter(p=>p.act!==false&&p.L1!=null&&p.rnvAt!==p.L1&&S.today>=dOf(p.L1-1,10));
+// ----- rateio de gastos (admin) -----
+// lê o texto copiado da fatura no site do banco: data (28DEZ), descrição e valor (com "Parcela NN/NN" antes, se parcelado)
+function ratParse(txt){const L=String(txt||'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(x=>x),out=[];
+ const MO=['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
+ for(let i=0;i<L.length;i++){const m=/^(\d{1,2})\s*([A-Za-zÇç]{3})$/.exec(L[i]);if(!m)continue;const mo=MO.indexOf(m[2].toUpperCase());if(mo<0)continue;
+  let d='',j=i+1;for(;j<L.length&&j<=i+3;j++){const vm=/^(?:Parcela\s*(\d{2})\/(\d{2}))?\s*(?:R\$\s*)?(-?\s*[\d.]+,\d{2})$/i.exec(L[j]);
+   if(vm&&d){const v=Math.round(parseFloat(vm[3].replace(/\s/g,'').replace(/\./g,'').replace(',','.'))*100);
+    const dd=String(+m[1]).padStart(2,'0'),mm=String(mo+1).padStart(2,'0'),pa=vm[1]?'Parcela '+vm[1]+'/'+vm[2]:'';
+    out.push({dm:dd+'/'+mm,d,pa,v,k:dd+mm+'|'+d.toUpperCase()+'|'+pa+'|'+v});i=j;break}
+   if(!d&&!/^\d{1,2}\s*[A-Za-z]{3}$/.test(L[j]))d=L[j]}}
+ return out}
+// divide em partes iguais; a primeira fica com os centavos que sobram
+const ratSplit=(v,n)=>{const s=v<0?-1:1,a=Math.abs(v),b=Math.floor(a/n);return [...Array(n)].map((_,i)=>s*(i===0?a-b*(n-1):b))};
 function xAt(S,m,f){let s=0;S.extras.forEach(e=>{for(let Y=Math.floor(m/12)-1;Y<=Math.floor(m/12)+1;Y++){if(Y<e.y0)continue;const dt=Y+'-'+e.md;if(mOf(S,dt)!==m||dt<S.since)continue;if(has(S,'rec:e:'+e.id+':'+Y)||S.skip['e:'+e.id+':'+Y])continue;s+=f(e)}});return s}
 const xdestAt=(S,c,m)=>xAt(S,m,e=>e.dest[c]||0);
 const xincAt=(S,m)=>xAt(S,m,e=>e.v);

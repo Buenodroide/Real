@@ -10,7 +10,7 @@ const PG={
  reserva:{tab:'plano',t:'Reserva',up:'graf'},futuro:{tab:'plano',t:'Cenário futuro',up:'graf',row:[['gp','Gastos planejados'],['proj','Projeção']]},
  gp:{tab:'plano',t:'Gastos planejados',up:'futuro'},proj:{tab:'plano',t:'Projeção · 18 meses',up:'futuro'},
  padrao:{tab:'padrao',t:'Padrão'},saldo:{tab:'saldo',t:'Saldo',row:[['cred','Cartões']]},cred:{tab:'saldo',t:'Cartões de crédito',up:'saldo'},
- config:{tab:'config',t:'Configurações'},admin:{tab:'admin',t:'Administração da plataforma'}
+ config:{tab:'config',t:'Configurações'},admin:{tab:'admin',t:'Administração da plataforma'},rat:{tab:'admin',t:'Rateio de gastos',up:'admin'}
 };
 const ICO={lancar:'M5 19L15 9M13 11l2-6h4v4l-6 2',plano:'M4 19V10M10 19V5M16 19v-7M21 19H3',padrao:'M4 6h16M4 12h10M4 18h13',saldo:'M3 7h18v12H3zM3 11h18M16 15h2',admin:'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',config:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2'};
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -59,6 +59,22 @@ class Component extends DCLogic {
   // créditos de estorno de parcelas anteriores ao início do Real (nunca lançadas aqui)
   const estF=o.corrigir_estornos_antes_do_inicio?S.led.filter(e=>{const m=/^est:parc:(\w+):(\d+)$/.exec(e.id||'');if(!m)return false;const p=S.parcs.find(q=>q.id===m[1]);return p&&addMonths(p.dt,+m[2])<S.since&&!has(S,'parc:'+m[1]+':'+m[2])}).map(e=>({id:e.id,d:e.d,v:e.v,c:e.c,toR:!!e.toR})):[];
   return {res,plan,hist,fat,disp,estF,fora:[...new Set(fora)],err,mesAtual:!!o.aplicar_no_mes_atual}}
+ // ----- rateio de gastos -----
+ ratS(S){return S.rat||{prin:[],out:[],card:(cards(S)[0]||{}).id||null,open:false,sent:{},last:null,lote:null}}
+ ratUp(f){this.up(s=>{s.rat=this.ratS(s);f(s.rat,s)})}
+ ratLer(){const S=this.state,R=this.ratS(S),its=ratParse(S.ratTxt);if(!its.length)return this.toast('Nenhum gasto encontrado no texto. Cole a lista copiada da fatura do banco.');
+  this.setState({ratPrev:its.map((x,i)=>Object.assign({},x,{id:'i'+i,dup:!!R.sent[x.k],on:!R.sent[x.k]}))})}
+ ratEnviar(){const S=this.state,R=this.ratS(S),its=(S.ratPrev||[]).filter(x=>x.on);if(!its.length)return this.toast('Marque pelo menos um gasto.');
+  const go=()=>{this.ratUp((r,s)=>{r.lote={id:'L'+Date.now().toString(36),its:its.map(({id,dm,d,pa,v,k})=>({id,dm,d,pa,v,k})),resp:null,quando:null,st:'aguardando'};r.open=true;s.ratPrev=null;s.ratTxt=''});this.toast(its.length+' gasto(s) no link. O link está aberto.')};
+  if(R.lote&&R.lote.resp&&R.lote.st!=='extraido')return this.ask('Há respostas ainda não extraídas no link. Enviar novos gastos descarta essas respostas. Continuar?',go,'Substituir');go()}
+ ratExtPrev(){const S=this.state,R=this.ratS(S),L=R.lote;if(!L||!L.resp)return;const rows=[];L.its.forEach(it=>{const cs=L.resp[it.id]||[];if(!cs.length)return;const ps=ratSplit(it.v,cs.length);cs.forEach((c,j)=>rows.push({it,c,v:ps[j]}))});this.setState({modal:'ratx',ratX:rows})}
+ ratExtOk(){const S=this.state,R=this.ratS(S),L=R.lote,rows=S.ratX||[],dt=L.quando||S.today;
+  this.ratUp((r,s)=>{rows.forEach((x,j)=>put(s,Object.assign({id:'rat:'+L.id+':'+x.it.id+':'+j,t:x.v<0?'est':'buy',dt,c:x.c,v:Math.abs(x.v),d:x.it.d+(x.it.pa?' · '+x.it.pa:'')+' (rateio)'},payCopy(s,r.card))));
+   const done=L.its.filter(it=>(L.resp[it.id]||[]).length);done.forEach(it=>{r.sent[it.k]=1});if(done.length){const t=done[0];r.last={dm:t.dm,d:t.d+(t.pa?' · '+t.pa:''),v:t.v}}
+   r.lote.st='extraido';r.open=false;s.modal=null;s.ratX=null});this.toast(rows.length+' lançamento(s) no cartão. Link fechado.')}
+ // simulação: o que a pessoa vê no link
+ ratFillTog(it,c){this.setState(s=>{const a=Object.assign({},s.ratF||{}),l=(a[it]||[]).slice(),i=l.indexOf(c);if(i>=0)l.splice(i,1);else{if(l.length>=3)return null;l.push(c)}a[it]=l;return {ratF:a}})}
+ ratFillSend(){const S=this.state;this.ratUp((r,s)=>{r.lote.resp=Object.assign({},s.ratF||{});r.lote.quando=s.today;r.lote.st='respondido';s.ratFill=false;s.ratF=null});this.toast('Respostas recebidas.')}
  impPrev(o){const r=this.impLer(o);if(r.erro)return this.toast(r.erro);if(!r.res.length&&!r.plan.length&&!r.hist.length&&!r.fat.length&&!r.disp.length&&!(r.estF||[]).length)return this.toast('Nada para importar neste arquivo.');this.setState({modal:'imp',imp:r})}
  impOk(){const S=this.state,r=S.imp;if(!r)return;const ts=Date.now(),hoje=S.today;
   this.up(s=>{const DA=der(s);
@@ -681,7 +697,7 @@ class Component extends DCLogic {
    showFalta:(onb&&S.step===2)||is('padrao'),
    month:ml(M),virL:'vira dia '+S.vir,today:'hoje '+ddmm(S.today),
    nav,row,hasRow:row.length>0,title:P.t,hasUp:!!P.up,upL:P.up?'‹ '+PG[P.up].t:'',goUp:()=>set({pg:P.up}),isTop:!P.up,
-   tLancar:is('lancar'),tPadrao:is('padrao'),tSaldo:is('saldo'),tConfig:is('config'),tAdmin:is('admin'),
+   tLancar:is('lancar'),tPadrao:is('padrao'),tSaldo:is('saldo'),tConfig:is('config'),tAdmin:is('admin'),pRat:is('rat'),
    pHome:is('plano'),pRd:is('rd'),pExtras:is('extras'),pX:is('xdist'),pParc:is('parc'),pProg:is('prog'),
    pCred:is('cred'),pRes:is('reserva'),pFut:is('futuro'),pGp:is('gp'),pProj:is('proj'),pIa:is('ia'),pGraf:is('graf'),pInf:is('inflacao'),inf,
    groups,allD:kk(sumBy(S.cats,c=>DL[c.id].D)),allR:kk(sumBy(S.cats,c=>DA[c.id].R)),allP:kk(sumBy(S.cats,c=>c.v)),
@@ -755,7 +771,25 @@ class Component extends DCLogic {
      histNeg:r.hist.filter(x=>x.v<0).length?r.hist.filter(x=>x.v<0).length+' mês(es) com valor negativo (dinheiro devolvido) reduzem o gasto daquele mês.':'',
      histSub:r.hist.some(x=>x.k===kOf(S.since))?'Em '+ml(kOf(S.since))+', mês em que o Real começou, a Análise passa a usar só os valores importados.':'',
      fora:r.fora.join(', '),hasFora:r.fora.length>0,err:r.err.slice(0,5).join(' · '),hasErr:r.err.length>0}})(),
-   impFile:e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;f.text().then(x=>{let o;try{o=JSON.parse(x)}catch(_){return this.toast('Arquivo inválido: não é um JSON.')}this.impPrev(o)})},
+   ...(()=>{const RT=this.ratS(S),L=RT.lote,st=L?L.st:null,FC=flat(S),inP=c=>RT.prin.indexOf(c)>=0,inO=c=>RT.out.indexOf(c)>=0,nRes=L&&L.resp?L.its.filter(it=>(L.resp[it.id]||[]).length).length:0;
+    const setCat=(c,k)=>this.ratUp(r=>{r.prin=r.prin.filter(x=>x!==c);r.out=r.out.filter(x=>x!==c);if(k==='p')r.prin.push(c);if(k==='o')r.out.push(c)});
+    const opt=(id,F)=>FC.filter(c=>F(c.id)).map(c=>{const on=((S.ratF||{})[id]||[]).indexOf(c.id)>=0;return {n:c.n,on:on?'on':'',tg:()=>this.ratFillTog(id,c.id)}});
+    return {rat:{url:'real-familia.pages.dev/rateio/'+(RT.tok||'k7Qm2xWp9a'),openOn:RT.open?'on':'',openT:RT.open?'Link aberto: a pessoa consegue preencher':'Link fechado: o link mostra “formulário fechado”',
+     togOpen:()=>this.ratUp(r=>{r.open=!r.open}),copy:()=>this.toast('Link copiado.'),
+     stT:!L?'Nenhum envio ainda.':st==='aguardando'?'Aguardando preenchimento · '+L.its.length+' gasto(s)':st==='respondido'?'Respondido em '+ddmm(L.quando)+' · '+nRes+' de '+L.its.length+' gasto(s) com categoria':'Extraído: lançado no cartão',
+     stC:st==='respondido'?'#22c55e':st==='aguardando'?'#f5b942':'#8696aa',canExt:st==='respondido'&&nRes>0,noExt:!(st==='respondido'&&nRes>0),ext:()=>this.ratExtPrev(),
+     canFill:st==='aguardando'&&RT.open,fill:()=>set({ratFill:true,ratF:{},ratOut:{}}),
+     last:RT.last?RT.last.dm+' · '+RT.last.d+' · '+brl(RT.last.v):'nenhum ainda',
+     txt:S.ratTxt||'',setTxt:e=>set({ratTxt:e.target.value}),ler:()=>this.ratLer(),
+     prev:(S.ratPrev||[]).map((x,i)=>({on:x.on?'on':'',dm:x.dm,d:x.d+(x.pa?' · '+x.pa:''),v:brl(x.v),dup:x.dup,tg:()=>this.setState(s=>({ratPrev:s.ratPrev.map((y,j)=>j===i?Object.assign({},y,{on:!y.on}):y)}))})),
+     hasPrev:!!(S.ratPrev&&S.ratPrev.length),nSel:(S.ratPrev||[]).filter(x=>x.on).length+' de '+(S.ratPrev||[]).length+' marcados',enviar:()=>this.ratEnviar(),
+     cardO:cards(S).map(p=>({v:p.id,n:p.n})),card:RT.card||'',setCard:e=>{const v=e.target.value;this.ratUp(r=>{r.card=v})},cardN:pn(RT.card),
+     cfgOn:!!S.ratCfg,cfgOff:!S.ratCfg,cfgTog:()=>set({ratCfg:!S.ratCfg}),cfgT:RT.prin.length+' principais · '+RT.out.length+' em “Outras”',
+     cats:FC.map(c=>({n:c.n,p:inP(c.id)?'on':'',o:inO(c.id)?'on':'',x:!inP(c.id)&&!inO(c.id)?'on':'',sp:()=>setCat(c.id,'p'),so:()=>setCat(c.id,'o'),sx:()=>setCat(c.id,'x')}))},
+     ratFillOn:!!S.ratFill&&!!L,ratFillClose:()=>set({ratFill:false}),ratFillSend:()=>this.ratFillSend(),
+     ratFI:L?L.its.map(it=>{const n=((S.ratF||{})[it.id]||[]).length,oo=!!(S.ratOut||{})[it.id];return {t:'('+it.dm+') - ('+it.d+(it.pa?' · '+it.pa:'')+') - ('+brl(it.v)+')',n:n+'/3',nc:n?'#3ee0d0':'#6b7a8e',prin:opt(it.id,inP),out:opt(it.id,inO),outOn:oo,outT:oo?'Ocultar outras':'Outras',outTg:()=>this.setState(s=>({ratOut:Object.assign({},s.ratOut,{[it.id]:!oo})}))}}):[],
+     mRatX:S.modal==='ratx',ratXR:(S.ratX||[]).map(x=>({d:x.it.d+(x.it.pa?' · '+x.it.pa:''),c:cn(x.c),v:brl(x.v)})),ratXT:brl(sumBy(S.ratX||[],x=>x.v)),ratXDt:L&&L.quando?ddmm(L.quando):'',ratXOk:()=>this.ratExtOk()}})(),
+   goRat:()=>set({pg:"rat"}),impFile:e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;f.text().then(x=>{let o;try{o=JSON.parse(x)}catch(_){return this.toast('Arquivo inválido: não é um JSON.')}this.impPrev(o)})},
    impGo:()=>this.impOk(),impCancel:()=>set({modal:null,imp:null}),
    mForm:S.modal==='form',form,saveF:()=>this.save(false),close:()=>set({modal:null,form:null}),
    mWarn:S.modal==='warn',warnTxt:S.warnTxt||'',forceT:()=>this.save(true),backT:()=>set({modal:'form'}),
