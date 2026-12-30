@@ -329,8 +329,10 @@ class Component extends DCLogic {
    return {n:f.n,v:brl(f.v),meta:'dia '+f.dia+' · → '+bn(f.b)+(f.ask?'':' · entra sozinha'),st,stc:r?'#22c55e':S.skip[key]?'#8696aa':'#f5b942',on:f.ask?'on':'',
    tog:()=>this.up(s=>{const x=s.fontes.find(q=>q.id===f.id);x.ask=!x.ask}),edit:()=>this.editFonte(f),del:()=>this.del('fontes',f.id,'a receita “'+f.n+'”')}});
   const Y=+S.today.slice(0,4);
-  const extras=S.extras.map(e=>{const dist=xDest(e),y=has(S,'rec:e:'+e.id+':'+Y)?Y:(Y+'-'+e.md<S.today?Y+1:Y),k='e:'+e.id+':'+Y,rec=S.led.find(x=>x.id==='rec:'+k);
-   return {n:e.n,v:brl(e.v),meta:'todo ano em '+e.md.slice(3)+'/'+e.md.slice(0,2)+' · próxima '+ddmm(y+'-'+e.md)+'/'+String(y).slice(2)+' · → '+bn(e.b),dist:'distribuído '+brl(dist)+' de '+brl(e.v),st:rec?'recebido '+brl(rec.v):S.skip[k]?'não recebido este ano':'previsto',stc:rec?'#22c55e':'#8696aa',
+  // em ordem da próxima data (as já recebidas ou puladas este ano vão para o ano seguinte)
+  const exKey=e=>((has(S,'rec:e:'+e.id+':'+Y)||S.skip['e:'+e.id+':'+Y]||Y+'-'+e.md<S.today)?Y+1:Y)+'-'+e.md;
+  const extras=S.extras.slice().sort((a,b)=>exKey(a)<exKey(b)?-1:exKey(a)>exKey(b)?1:0).map(e=>{const dist=xDest(e),falta=e.v-dist,y=has(S,'rec:e:'+e.id+':'+Y)?Y:(Y+'-'+e.md<S.today?Y+1:Y),k='e:'+e.id+':'+Y,rec=S.led.find(x=>x.id==='rec:'+k);
+   return {n:e.n,v:brl(e.v),meta:'todo ano em '+e.md.slice(3)+'/'+e.md.slice(0,2)+' · próxima '+ddmm(y+'-'+e.md)+'/'+String(y).slice(2)+' · → '+bn(e.b),dist:'distribuído '+brl(dist)+' de '+brl(e.v)+(falta>0?' · falta '+brl(falta):''),dc:falta>0?'#f5b942':'#3ee0d0',vc:falta>0?'#f5b942':'',st:rec?'recebido '+brl(rec.v):S.skip[k]?'não recebido este ano':'previsto',stc:rec?'#22c55e':'#8696aa',
    open:()=>{const xd={};Object.keys(e.dest).forEach(c=>{if(e.dest[c])xd[c]=cStr(e.dest[c])});set({pg:'xdist',xid:e.id,xd})},edit:()=>this.editExtra(e),del:()=>this.del('extras',e.id,'a receita anual “'+e.n+'”')}});
   const X=S.extras.find(e=>e.id===S.xid),xSum=sumBy(Object.keys(S.xd||{}),k=>toC(S.xd[k])),xRest=X?X.v-xSum:0;
   // cartões
@@ -353,7 +355,7 @@ class Component extends DCLogic {
   const futAuto=fut?sumBy(S.cats.filter(c=>c.auto),c=>proj(S,DA,c,S.fM,0,null,PO)):0;
   const years=[2026,2027,2028,2029,2030].map(y=>({v:String(y),n:String(y)})),months=MNM.map((m,i)=>({v:String(i),n:m[0].toUpperCase()+m.slice(1)}));
   const Yv=Math.floor(M/12),inY=o=>o.k!=='ia'||(o.start<=Yv*12+11&&o.start+Math.max(1,o.x.p)-1>=Yv*12);
-  const plan=k=>PO.filter(o=>o.k===k&&inY(o)).map(o=>{const x=o.x;return {pend:true,feito:false,d:x.d+(o.Y?' '+o.Y:''),c:cn(x.c),v:brl(x.v),pp:x.p+'x de '+brl(Math.floor(x.v/Math.max(1,x.p))),dt:ddmm(o.dt)+'/'+o.dt.slice(2,4),f:pn(x.f),fc:pc(x.f),ini:'na categoria: '+ml(o.start)+(x.p>1?' a '+ml(o.start+x.p-1):'')+(k==='ia'&&!x.once?' · repete todo ano':''),real:()=>this.realizar(o),edit:()=>this.editPlan(k,x),del:()=>this.del(k,x.id,k==='ia'?'a despesa anual “'+x.d+'” (deixa de repetir; o que já foi realizado continua no histórico)':'“'+x.d+'”')}});
+  const plan=k=>PO.filter(o=>o.k===k&&inY(o)).sort((a,b)=>a.dt<b.dt?-1:a.dt>b.dt?1:0).map(o=>{const x=o.x;return {pend:true,feito:false,d:x.d+(o.Y?' '+o.Y:''),c:cn(x.c),v:brl(x.v),pp:x.p+'x de '+brl(Math.floor(x.v/Math.max(1,x.p))),dt:ddmm(o.dt)+'/'+o.dt.slice(2,4),f:pn(x.f),fc:pc(x.f),ini:'na categoria: '+ml(o.start)+(x.p>1?' a '+ml(o.start+x.p-1):'')+(k==='ia'&&!x.once?' · repete todo ano':''),real:()=>this.realizar(o),edit:()=>this.editPlan(k,x),del:()=>this.del(k,x.id,k==='ia'?'a despesa anual “'+x.d+'” (deixa de repetir; o que já foi realizado continua no histórico)':'“'+x.d+'”')}});
   const prev=S.pg==='proj'?previsao(S,DA).map(r=>({m:ml(r.m),c:kk(r.cus),a:kk(r.acc),s:kk(r.saldo),neg:r.saldo<0,pos:r.saldo>=0})):[];
   // gráfico
   const sel=FL.filter(c=>S.graf[c.id]);
@@ -676,7 +678,7 @@ class Component extends DCLogic {
   const obB=S.banks.map(b=>({n:b.n,v:b.i0,sn:e=>{const v=e.target.value;this.up(s=>{s.banks.find(q=>q.id===b.id).n=v})},sv:e=>{const v=e.target.value;this.up(s=>{s.banks.find(q=>q.id===b.id).i0=v})},del:()=>this.up(s=>{s.banks=s.banks.filter(x=>x.id!==b.id)})}));
   const updC=(id,o)=>this.up(s=>{Object.assign(s.pays.find(q=>q.id===id),o)});
   const obC=allCards(S).map(cd=>({n:cd.n,fech:String(cd.fech),venc:String(cd.venc),b:cd.b,fa:cd.fa0||'0',fo:cd.fo0||'0',sf:e=>updC(cd.id,{fech:+e.target.value}),sv:e=>updC(cd.id,{venc:+e.target.value}),sb:e=>updC(cd.id,{b:e.target.value}),sa:e=>{const v=e.target.value;updC(cd.id,{fa0:v})},so:e=>{const v=e.target.value;updC(cd.id,{fo0:v})}}));
-  const iaOb=S.ia.map(x=>({d:x.d,v:brl(x.v),meta:(catBy(S,x.c)||{n:'—'}).n+' · '+ddmm(x.dt)+' · '+(x.p>1?x.p+'x de '+brl(Math.floor(x.v/x.p)):'à vista')+(x.once?' · só este ano':' · todo ano'),edit:()=>this.editPlan('ia',x),del:()=>this.del('ia',x.id,'a despesa anual “'+x.d+'”')}));
+  const iaOb=S.ia.slice().sort((a,b)=>a.dt.slice(5)<b.dt.slice(5)?-1:a.dt.slice(5)>b.dt.slice(5)?1:0).map(x=>({d:x.d,v:brl(x.v),meta:(catBy(S,x.c)||{n:'—'}).n+' · '+ddmm(x.dt)+' · '+(x.p>1?x.p+'x de '+brl(Math.floor(x.v/x.p)):'à vista')+(x.once?' · só este ano':' · todo ano'),edit:()=>this.editPlan('ia',x),del:()=>this.del('ia',x.id,'a despesa anual “'+x.d+'”')}));
   const days31=[...Array(31)].map((_,i)=>({v:String(i+1),n:'Dia '+(i+1)}));
   const obSumR=sumBy(S.cats,c=>toC(c.r0)),obSumB=sumBy(S.banks,b=>toC(b.i0));
   const is=k=>!onb&&pg===k;
@@ -741,7 +743,7 @@ class Component extends DCLogic {
    resTot:brl(sumBy(S.cats,c=>DA[c.id].R)),
    futAuto:brl(futAuto),fMonth:String(S.fM%12),fYear:String(Math.floor(S.fM/12)),months,years,
    setFM:e=>set({fM:Math.max(M,Math.floor(S.fM/12)*12+ +e.target.value)}),setFY:e=>set({fM:Math.max(M,+e.target.value*12+S.fM%12)}),fLabel:'fim de '+MNM[S.fM%12]+' de '+Math.floor(S.fM/12),
-   gp:plan('gp'),ia:plan('ia').concat(S.ia.filter(x=>x.done&&x.done[Yv]).map(x=>({pend:false,feito:true,d:x.d+' '+Yv,c:cn(x.c),v:brl(x.v),pp:x.p+'x de '+brl(Math.floor(x.v/Math.max(1,x.p))),dt:ddmm(x.dt)+'/'+String(Yv).slice(2),f:pn(x.f),fc:pc(x.f),ini:'realizada em '+Yv+(x.once?'':' · repete todo ano'),real:()=>{},edit:()=>this.editPlan('ia',x),del:()=>this.del('ia',x.id,'a despesa anual “'+x.d+'” (deixa de repetir; o que já foi realizado continua no histórico)')}))),iaAno:String(Yv),newGp:()=>this.editPlan('gp',null),newIa:()=>this.editPlan('ia',null),prev,tProj:tpl('proj'),hProj:hdr('proj',['Mês','Custos previstos','Total acumulado','Saldo']),
+   gp:plan('gp'),ia:plan('ia').concat(S.ia.filter(x=>x.done&&x.done[Yv]).sort((a,b)=>a.dt.slice(5)<b.dt.slice(5)?-1:1).map(x=>({pend:false,feito:true,d:x.d+' '+Yv,c:cn(x.c),v:brl(x.v),pp:x.p+'x de '+brl(Math.floor(x.v/Math.max(1,x.p))),dt:ddmm(x.dt)+'/'+String(Yv).slice(2),f:pn(x.f),fc:pc(x.f),ini:'realizada em '+Yv+(x.once?'':' · repete todo ano'),real:()=>{},edit:()=>this.editPlan('ia',x),del:()=>this.del('ia',x.id,'a despesa anual “'+x.d+'” (deixa de repetir; o que já foi realizado continua no histórico)')}))),iaAno:String(Yv),newGp:()=>this.editPlan('gp',null),newIa:()=>this.editPlan('ia',null),prev,tProj:tpl('proj'),hProj:hdr('proj',['Mês','Custos previstos','Total acumulado','Saldo']),
    gOpts,gLabel,grafOpen:S.grafOpen,togGraf:()=>set({grafOpen:!S.grafOpen}),gClear:()=>set({graf:{}}),gr,
    banks,saldoTot:brl(CV.saldo),saldoNeg:CV.saldo<0,saldoPos:CV.saldo>=0,cov,covLow:low,
    agL,hasAg:agL.length>0,agTot:brl(sumBy(AL.ag,o=>o.v)),agWait:AL.wait,agLate:!AL.wait,waitTxt:'Até '+ddmm(addDays(waitUntil,-1))+' (15 dias após a virada) o alerta espera a confirmação de todas as receitas do mês.',lateTxt:'Desde '+ddmm(waitUntil)+' o alerta não espera mais: a porcentagem considera o que sobra mais as receitas ainda previstas para este mês.',
