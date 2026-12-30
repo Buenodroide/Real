@@ -1019,13 +1019,31 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
  </div></div>
 </sc-if>
 
+<!-- MOM: cobertura de déficit feita pela pessoa (só com as categorias do link) -->
+<sc-if value="{{ratCovOn}}" hint-placeholder-val="{{ false }}">
+ <div class="ov" style="background: #0a0e14"><div class="sh" style="max-height: 100%">
+  <b class="br" style="font-size: 18px">Cobrir déficits</b>
+  <div style="display: flex; align-items: baseline; gap: 8px; margin-top: 4px"><span class="mut">Falta cobrir</span><b class="num br" style="font-size: 20px; color: {{ratCovFc}}">{{ratCovFalta}}</b></div>
+  <p class="mut" style="margin: 4px 0 8px">Com essas escolhas, algumas categorias ficaram sem saldo. Escolha de quais reservas, entre as categorias do formulário, vem a diferença.</p>
+  <div style="display: flex; gap: 8px"><button class="b2" style="flex: 1; color: #3ee0d0" onClick="{{ratCovMaior}}">Da maior reserva</button><button class="b2" style="flex: 1; color: #3ee0d0" onClick="{{ratCovProp}}">Proporcional</button></div>
+  <sc-for list="{{ratCovD}}" as="d" hint-placeholder-count="2"><div class="card">
+   <div style="display: flex; gap: 8px"><b style="flex: 1">{{d.n}}</b><span class="mut" style="font-size: 12px">déficit {{d.need}} · falta {{d.f}}</span></div>
+   <sc-for list="{{d.src}}" as="s" hint-placeholder-count="3"><div class="rw"><span style="flex: 1; min-width: 0"><span class="el" style="display: block">{{s.n}}</span><span class="mut" style="font-size: 11px">{{s.cap}}</span></span><input class="in num" inputMode="decimal" placeholder="0" aria-label="Valor coberto" style="width: 96px; height: 38px; text-align: right" value="{{s.val}}" onChange="{{s.ch}}"></div></sc-for>
+  </div></sc-for>
+  <sc-if value="{{ratCovRest}}" hint-placeholder-val="{{ false }}"><p style="margin: 8px 0 0; font-size: 12.5px; color: #f5b942">{{ratCovRest}}</p></sc-if>
+  <sc-if value="{{ratCovOk}}" hint-placeholder-val="{{ false }}"><div class="yn"><button class="y" onClick="{{ratFillSend}}">Enviar</button><button class="n" onClick="{{ratCovVolta}}">Voltar</button></div></sc-if>
+  <sc-if value="{{ratCovNo}}" hint-placeholder-val="{{ true }}"><button class="b2" style="width: 100%; margin-top: 10px" onClick="{{ratCovVolta}}">Voltar e mudar as categorias</button></sc-if>
+ </div></div>
+</sc-if>
+
 <!-- rateio: confirmar extração -->
 <sc-if value="{{mRatX}}" hint-placeholder-val="{{ false }}">
  <div class="ov"><div class="sh">
   <b class="br" style="font-size: 18px">Extrair respostas</b>
   <p class="mut" style="margin: 2px 0 8px">Compras no {{rat.cardN}} com data de {{ratXDt}} (dia do preenchimento). Total {{ratXT}}.</p>
   <sc-for list="{{ratXR}}" as="r" hint-placeholder-count="3"><div style="display: flex; gap: 8px; font-size: 13px; padding: 5px 0; border-bottom: 1px solid #1e2935"><span style="flex: 1; min-width: 0"><span class="el" style="display: block">{{r.d}}</span><span class="mut" style="font-size: 11.5px">{{r.c}}</span></span><b class="num">{{r.v}}</b></div></sc-for>
-  <p style="font-size: 11.5px; color: #5f6d80; margin: 10px 0 0">Gastos sem categoria ficam de fora e podem ser enviados de novo. Depois de extrair, o link fecha.</p>
+  <sc-if value="{{hasXCov}}" hint-placeholder-val="{{ false }}"><p class="mut" style="margin: 10px 0 2px"><b style="color: #cfd7e2">Coberturas escolhidas por quem preencheu</b></p><sc-for list="{{ratXCov}}" as="r" hint-placeholder-count="2"><div style="display: flex; gap: 8px; font-size: 13px; padding: 4px 0"><span class="el" style="flex: 1">{{r.t}}</span><b class="num">{{r.v}}</b></div></sc-for></sc-if>
+  <p style="font-size: 11.5px; color: #5f6d80; margin: 10px 0 0">Se o saldo mudou depois do preenchimento, a cobertura vale só até o que faltar. O que ainda faltar aparece para você em “Cobrir déficits”. Gastos sem categoria ficam de fora e podem ser enviados de novo. Depois de extrair, o link fecha.</p>
   <div class="yn"><button class="y" onClick="{{ratXOk}}">Lançar</button><button class="n" onClick="{{close}}">Cancelar</button></div>
  </div></div>
 </sc-if>

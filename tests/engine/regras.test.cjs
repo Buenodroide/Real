@@ -479,4 +479,17 @@ let c=mk();
  c.state.rnvL=String(M+8);c.state.modal=null;while(rnvDue(c.state)[0]&&rnvDue(c.state)[0].id!==pr.id)c.rnvOk(true);c.rnvOk(false);const pr2=c.state.progs.find(x=>x.id===pr.id);
  ok('40g. Renovar estende o término e não pergunta de novo até o próximo término',pr2.L1===M+8&&!rnvDue(c.state).some(x=>x.id===pr.id));
  c.state.today=dOf(M+7,10);c.rnvOk(true);ok('40h. Não renovar mantém o término e não pergunta de novo',c.state.progs.find(x=>x.id===pr.id).L1===M+8&&!rnvDue(c.state).some(x=>x.id===pr.id))}
+// ===== 41. MOM: leitura, divisão, cobertura feita por quem preenche =====
+{const its=ratParse('28DEZ\n\t\nVASCO VASCO SPORT\n\t\n\t\n50,00\n28OUT\n\t\nCONCEITTO CASA\n\t\nParcela 03/0364,31\n29SET\nFARMACIA M2M\nParcela 04/04122,81\n05JAN\nLOJA X\n1.020,89');
+ ok('41a. Lê data, descrição, parcela e valor (inclusive milhar)',its.length===4&&its[1].pa==='Parcela 03/03'&&its[1].v===6431&&its[2].v===12281&&its[3].v===102089&&its[0].d==='VASCO VASCO SPORT',JSON.stringify(its.map(x=>[x.dm,x.pa,x.v])));
+ const s=ratSplit(2089,2),s3=ratSplit(1000,3);ok('41b. Divide em partes iguais; a primeira leva os centavos',s[0]===1045&&s[1]===1044&&s3.join()==='334,333,333');
+ const c=mk();c.state.rec=false;coverAll(c);const DA=der(c.state),cs=c.state.cats.slice().sort((a,b)=>DA[a.id].D+DA[a.id].R-DA[b.id].D-DA[b.id].R),pobre=cs[0],rica=cs.filter(x=>DA[x.id].R>0).sort((a,b)=>DA[b.id].R-DA[a.id].R).slice(0,2);
+ c.ratUp(r=>{r.prin=[pobre.id,rica[0].id];r.out=[rica[1].id];r.card=allCards(c.state)[0].id});
+ const v=DA[pobre.id].D+Math.max(0,DA[pobre.id].R)+3000;c.state.ratTxt='10DEZ\nCOMPRA GRANDE\n'+(v/100).toFixed(2).replace('.',',');c.ratLer();c.ratEnviar();
+ const L=c.state.rat.lote;c.state.ratF={[L.its[0].id]:[pobre.id]};c.ratFillSend();
+ ok('41c. Com déficit, quem preenche vê a cobertura antes de enviar',c.state.ratCovStep===true&&c.state.rat.lote.st==='aguardando');
+ const m=c.ratDef(c.state,c.state.ratF);ok('41d. Fontes da cobertura são só as categorias do formulário',m.srcs.length>0&&m.srcs.every(x=>[rica[0].id,rica[1].id].indexOf(x.c)>=0)&&m.defs[0].need===3000,JSON.stringify(m.defs));
+ c.ratCovFill('maior');c.ratFillSend();ok('41e. Envio guarda respostas e coberturas',c.state.rat.lote.st==='respondido'&&sumBy(Object.values(c.state.rat.lote.cov),x=>x)===3000);
+ const R0=der(c.state)[m.srcs[0].c].R;c.ratExtPrev();c.ratExtOk();const D2=der(c.state);
+ ok('41f. Extrair lança a compra no cartão e aplica a cobertura escolhida (sem déficit sobrando)',D2[pobre.id].R>=0&&c.state.led.some(e=>/^rat:/.test(e.id)&&e.card)&&D2[m.srcs[0].c].R===R0-3000&&c.state.rat.open===false,D2[pobre.id].R+' / '+R0+'→'+D2[m.srcs[0].c].R)}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;

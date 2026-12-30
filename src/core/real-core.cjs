@@ -504,14 +504,24 @@ class Component extends DCLogic {
     r.lote.its.forEach((x,i)=>{x.id='i'+i});r.open=true;s.ratPrev=null;s.ratTxt=''});
    const T=add?R.lote.its.length+its.filter(x=>R.lote.its.every(y=>y.k!==x.k)).length:its.length;this.toast(add?(T-n0)+' gasto(s) somado(s) ao link · '+T+' no total.':T+' gasto(s) no link. O link está aberto.')};
   if(R.lote&&R.lote.resp&&R.lote.st!=='extraido')return this.ask('Há respostas ainda não extraídas no link. Enviar novos gastos descarta essas respostas. Continuar?',go,'Substituir');go()}
+ ratBuys(S,L,resp,dt){const R=this.ratS(S),out=[];L.its.forEach(it=>{const cs=resp[it.id]||[];if(!cs.length)return;const ps=ratSplit(it.v,cs.length);cs.forEach((c,j)=>out.push(Object.assign({id:'rat:'+L.id+':'+it.id+':'+j,t:ps[j]<0?'est':'buy',dt,c,v:Math.abs(ps[j]),d:it.d+(it.pa?' · '+it.pa:'')+' (MOM)'},payCopy(S,R.card))))});return out}
+ // déficits que as respostas causam e de onde a pessoa pode cobrir (só categorias do MOM)
+ ratDef(S,resp){const R=this.ratS(S),L=R.lote,b=clone(S);this.ratBuys(S,L,resp,S.today).forEach(e=>put(b,e));const DA=der(b),mine=R.prin.concat(R.out),hit={};
+  this.ratBuys(S,L,resp,S.today).forEach(e=>{hit[e.c]=1});const defs=Object.keys(hit).map(c=>({c,need:-DA[c].R})).filter(x=>x.need>0);
+  const srcs=mine.filter(c=>!hit[c]||DA[c].R>0).filter(c=>DA[c]&&DA[c].R>0&&!defs.some(x=>x.c===c)).sort((a,b)=>DA[b].R-DA[a].R).map(c=>({c,cap:DA[c].R}));return {defs,srcs,DA}}
+ ratCovFill(mode){const S=this.state,m=this.ratDef(S,S.ratF||{}),V={},left={};m.srcs.forEach(s=>left[s.c]=s.cap);
+  m.defs.forEach(x=>{let r=x.need;if(mode==='prop'){const tot=sumBy(m.srcs,s=>left[s.c]),take=Math.min(r,tot);let acc=0;m.srcs.forEach((s,i)=>{const t=i===m.srcs.length-1?take-acc:Math.floor(take*left[s.c]/(tot||1));if(t>0){V[x.c+'|'+s.c]=t;acc+=t}});m.srcs.forEach(s=>{left[s.c]-=V[x.c+'|'+s.c]||0})}
+   else m.srcs.slice().sort((a,b)=>left[b.c]-left[a.c]).forEach(s=>{const t=Math.min(r,left[s.c]);if(t>0){V[x.c+'|'+s.c]=t;left[s.c]-=t;r-=t}})});this.setState({ratCV:V})}
  ratExtPrev(){const S=this.state,R=this.ratS(S),L=R.lote;if(!L||!L.resp)return;const rows=[];L.its.forEach(it=>{const cs=L.resp[it.id]||[];if(!cs.length)return;const ps=ratSplit(it.v,cs.length);cs.forEach((c,j)=>rows.push({it,c,v:ps[j]}))});this.setState({modal:'ratx',ratX:rows})}
  ratExtOk(){const S=this.state,R=this.ratS(S),L=R.lote,rows=S.ratX||[],dt=L.quando||S.today;
-  this.ratUp((r,s)=>{rows.forEach((x,j)=>put(s,Object.assign({id:'rat:'+L.id+':'+x.it.id+':'+j,t:x.v<0?'est':'buy',dt,c:x.c,v:Math.abs(x.v),d:x.it.d+(x.it.pa?' · '+x.it.pa:'')+' (MOM)'},payCopy(s,r.card))));
+  this.ratUp((r,s)=>{this.ratBuys(s,L,L.resp,dt).forEach(e=>put(s,e));
+   if(L.cov){const DA=der(s),need={},cap={};Object.keys(L.cov).forEach(k=>{const [to,from]=k.split('|');if(need[to]==null)need[to]=Math.max(0,-DA[to].R);if(cap[from]==null)cap[from]=Math.max(0,DA[from].R);const v=Math.min(L.cov[k],need[to],cap[from]);if(v>0){put(s,{id:uid('t'),t:'tr',dt:s.today,from,to,v,def:1,d:'Cobertura de déficit (MOM)',ts:Date.now()});need[to]-=v;cap[from]-=v}})}
    const done=L.its.filter(it=>(L.resp[it.id]||[]).length);done.forEach(it=>{r.sent[it.k]=1});if(done.length){const t=done[0];r.last={dm:t.dm,d:t.d+(t.pa?' · '+t.pa:''),v:t.v}}
    r.lote.st='extraido';r.open=false;s.modal=null;s.ratX=null});this.toast(rows.length+' lançamento(s) no cartão. Link fechado.')}
  // simulação: o que a pessoa vê no link
  ratFillTog(it,c){this.setState(s=>{const a=Object.assign({},s.ratF||{}),l=(a[it]||[]).slice(),i=l.indexOf(c);if(i>=0)l.splice(i,1);else{if(l.length>=3)return null;l.push(c)}a[it]=l;return {ratF:a}})}
- ratFillSend(){const S=this.state;this.ratUp((r,s)=>{r.lote.resp=Object.assign({},s.ratF||{});r.lote.quando=s.today;r.lote.st='respondido';s.ratFill=false;s.ratF=null});this.toast('Respostas recebidas. Toque em “Extrair respostas”, no alto da tela.');try{window.scrollTo(0,0);document.querySelectorAll('*').forEach(e=>{if(e.scrollTop)e.scrollTop=0})}catch(_){}}
+ ratFillSend(){const S=this.state;if(!S.ratCovStep){const m=this.ratDef(S,S.ratF||{});if(m.defs.length){this.setState({ratCovStep:true,ratCV:{}});return}}
+  const V=S.ratCV||{};this.ratUp((r,s)=>{r.lote.resp=Object.assign({},s.ratF||{});r.lote.cov=S.ratCovStep?Object.assign({},V):null;s.ratCovStep=false;s.ratCV=null;r.lote.quando=s.today;r.lote.st='respondido';s.ratFill=false;s.ratF=null});this.toast('Respostas recebidas. Toque em “Extrair respostas”, no alto da tela.');try{window.scrollTo(0,0);document.querySelectorAll('*').forEach(e=>{if(e.scrollTop)e.scrollTop=0})}catch(_){}}
  impPrev(o){const r=this.impLer(o);if(r.erro)return this.toast(r.erro);if(!r.res.length&&!r.plan.length&&!r.hist.length&&!r.fat.length&&!r.disp.length&&!(r.estF||[]).length)return this.toast('Nada para importar neste arquivo.');this.setState({modal:'imp',imp:r})}
  impOk(){const S=this.state,r=S.imp;if(!r)return;const ts=Date.now(),hoje=S.today;
   this.up(s=>{const DA=der(s);
@@ -1223,8 +1233,13 @@ class Component extends DCLogic {
      cardO:cards(S).map(p=>({v:p.id,n:p.n})),card:RT.card||'',setCard:e=>{const v=e.target.value;this.ratUp(r=>{r.card=v})},cardN:pn(RT.card),
      cfgOn:!!S.ratCfg,cfgOff:!S.ratCfg,cfgTog:()=>set({ratCfg:!S.ratCfg}),cfgT:RT.prin.length+' principais · '+RT.out.length+' em “Outras”',
      cats:FC.map(c=>({n:c.n,p:inP(c.id)?'on':'',o:inO(c.id)?'on':'',x:!inP(c.id)&&!inO(c.id)?'on':'',sp:()=>setCat(c.id,'p'),so:()=>setCat(c.id,'o'),sx:()=>setCat(c.id,'x')}))},
-     ratFillOn:!!S.ratFill&&!!L,ratFillClose:()=>set({ratFill:false}),ratFillSend:()=>this.ratFillSend(),
+     ratFillOn:!!S.ratFill&&!!L&&!S.ratCovStep,ratFillClose:()=>set({ratFill:false}),ratFillSend:()=>this.ratFillSend(),
      ratFI:L?L.its.map(it=>{const n=((S.ratF||{})[it.id]||[]).length,oo=!!(S.ratOut||{})[it.id];return {t:'('+it.dm+') - ('+it.d+(it.pa?' · '+it.pa:'')+') - ('+brl(it.v)+')',n:n+'/3',nc:n?'#3ee0d0':'#6b7a8e',prin:opt(it.id,inP),out:opt(it.id,inO),outOn:oo,outT:oo?'Ocultar outras':'Outras',outTg:()=>this.setState(s=>({ratOut:Object.assign({},s.ratOut,{[it.id]:!oo})}))}}):[],
+     ...(()=>{if(!S.ratCovStep||!L)return {ratCovOn:false};const m=this.ratDef(S,S.ratF||{}),V=S.ratCV||{},used=s=>sumBy(m.defs,x=>V[x.c+'|'+s]||0),got=c=>sumBy(m.srcs,s=>V[c+'|'+s.c]||0),falta=sumBy(m.defs,x=>Math.max(0,x.need-got(x.c))),avail=sumBy(m.srcs,s=>s.cap);
+      return {ratCovOn:true,ratCovFalta:brl(falta),ratCovFc:falta?'#f5b942':'#22c55e',ratCovSem:!m.srcs.length,ratCovRest:falta&&used&&avail-sumBy(m.srcs,s=>used(s.c))<=0?'Não há mais reserva nas categorias do link. O restante ('+brl(falta)+') será resolvido pelo administrador.':'',
+       ratCovD:m.defs.map(x=>({n:cn(x.c),need:brl(x.need),f:brl(Math.max(0,x.need-got(x.c))),src:m.srcs.map(s=>({n:cn(s.c),cap:'reserva '+brl(s.cap-used(s.c)+(V[x.c+'|'+s.c]||0)),val:V[x.c+'|'+s.c]?cStr(V[x.c+'|'+s.c]):'',ch:e=>{const v=Math.min(toC(e.target.value),s.cap-used(s.c)+(V[x.c+'|'+s.c]||0),x.need-got(x.c)+(V[x.c+'|'+s.c]||0));this.setState(z=>({ratCV:Object.assign({},z.ratCV,{[x.c+'|'+s.c]:Math.max(0,v)})}))}}))})),
+       ratCovMaior:()=>this.ratCovFill('maior'),ratCovProp:()=>this.ratCovFill('prop'),ratCovVolta:()=>set({ratCovStep:false,ratCV:null}),ratCovOk:falta===0||avail-sumBy(m.srcs,s=>used(s.c))<=0,ratCovNo:!(falta===0||avail-sumBy(m.srcs,s=>used(s.c))<=0)}})(),
+     ratXCov:L&&L.cov?Object.keys(L.cov).filter(k=>L.cov[k]>0).map(k=>{const [to,from]=k.split('|');return {t:cn(from)+' → '+cn(to),v:brl(L.cov[k])}}):[],hasXCov:!!(L&&L.cov&&Object.keys(L.cov).some(k=>L.cov[k]>0)),
      mRatX:S.modal==='ratx',ratXR:(S.ratX||[]).map(x=>({d:x.it.d+(x.it.pa?' · '+x.it.pa:''),c:cn(x.c),v:brl(x.v)})),ratXT:brl(sumBy(S.ratX||[],x=>x.v)),ratXDt:L&&L.quando?ddmm(L.quando):'',ratXOk:()=>this.ratExtOk()}})(),
    goRat:()=>set({pg:"rat"}),impFile:e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;f.text().then(x=>{let o;try{o=JSON.parse(x)}catch(_){return this.toast('Arquivo inválido: não é um JSON.')}this.impPrev(o)})},
    impGo:()=>this.impOk(),impCancel:()=>set({modal:null,imp:null}),
