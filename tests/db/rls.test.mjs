@@ -76,7 +76,7 @@ before(async () => {
 });
 after(async () => { await db.end(); });
 
-const TABLES = ['families', 'members', 'family_state', 'entries', 'access_log', 'platform_invites', 'family_invites', 'platform_admins', 'ipca'];
+const TABLES = ['families', 'members', 'family_state', 'entries', 'access_log', 'platform_invites', 'family_invites', 'platform_admins', 'ipca', 'mom'];
 
 test('quem não está logado não lê nenhuma tabela nem chama funções', async () => {
   for (const t of TABLES) await denied(as('anon', `select * from public.${t}`), /permission denied/);
@@ -426,4 +426,68 @@ test('agendamentos: só o banco chama as funções do servidor, e só as permiti
   await denied(asService("select public.chamar_funcao('convite')"), /não permitida/);
   // sem endereço no cofre, não chama nada
   assert.equal((await asService("select public.chamar_funcao('ipca') r")).rows[0].r, null);
+});
+
+// MOM: link sem login para quem usa o cartão adicional; só o administrador da plataforma (com 2 etapas) envia e lê
+async function anonCommit(sql, params = []) {
+  await db.query('begin');
+  try {
+    await db.query("set local role anon; select set_config('request.jwt.claims', '{\"role\":\"anon\"}', true)");
+    const r = await db.query(sql, params);
+    await db.query('commit');
+    return r;
+  } catch (e) { await db.query('rollback'); throw e; }
+}
+
+test('MOM: só o administrador envia; ninguém lê a tabela direto; o link só mostra o envio', async () => {
+  for (const who of ['anon', 'edF1', 'tiF2']) await denied(as(who, 'select * from public.mom'), /permission denied/);
+  for (const who of ['edF1', 'leF1', 'tiF2']) {
+    await denied(as(who, 'select * from public.mom_admin_get()'), /Somente o administrador/);
+    await denied(as(who, "select public.mom_admin_set('{\"id\":\"L1\",\"its\":[],\"cats\":[]}', true)"), /Somente o administrador/);
+  }
+  // sem a verificação em duas etapas, o administrador também não usa
+  await db.query('begin');
+  await db.query('set local role authenticated');
+  await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: U.admin[0], email: U.admin[1], role: 'authenticated', aal: 'aal1' })]);
+  await assert.rejects(db.query('select * from public.mom_admin_get()'), /Somente o administrador/);
+  await db.query('rollback');
+
+  const tok = (await asCommit('admin', 'select token from public.mom_admin_get()')).rows[0].token;
+  assert.ok(tok.length >= 64, 'código longo e aleatório');
+  assert.equal((await as('anon', 'select public.mom_ler($1) r', [tok])).rows[0].r.aberto, false, 'sem envio: formulário fechado');
+  const lote = { id: 'L1', its: [{ id: 'i0', dm: '28/12', d: 'VASCO', pa: '', v: 5000 }, { id: 'i1', dm: '29/12', d: 'DROGARIA', pa: '', v: 2089 }],
+    cats: [{ id: 'c1', n: 'Compras', g: 'p', R: 3100 }, { id: 'c2', n: 'Academia', g: 'p', R: 2200 }, { id: 'c3', n: 'Luz', g: 'o', R: 1800 }] };
+  await asCommit('admin', 'select public.mom_admin_set($1, true)', [JSON.stringify(lote)]);
+  const lido = (await as('anon', 'select public.mom_ler($1) r', [tok])).rows[0].r;
+  assert.equal(lido.aberto, true);
+  assert.deepEqual(Object.keys(lido).sort(), ['aberto', 'lote', 'respondido']);
+  assert.deepEqual(lido.lote, lote);
+  // código errado ou curto: nada
+  assert.equal((await as('anon', 'select public.mom_ler($1) r', [tok.slice(0, -1) + (tok.endsWith('a') ? 'b' : 'a')])).rows[0].r, null);
+  assert.equal((await as('anon', "select public.mom_ler('abc') r")).rows[0].r, null);
+  // respostas: até 3 categorias por gasto, só as do formulário, só gastos do envio
+  const resp = (r, c = null, id = 'L1') => anonCommit('select public.mom_responder($1, $2, $3, $4)', [tok, id, JSON.stringify(r), c && JSON.stringify(c)]);
+  await denied(resp({ i0: ['c1', 'c2', 'c3', 'c1'] }), /no máximo 3/);
+  await denied(resp({ i0: ['outra'] }), /fora do formulário/);
+  await denied(resp({ i9: ['c1'] }), /inválidas/);
+  await denied(resp({ i0: ['c1'] }, { 'c2|x': 100 }), /Coberturas inválidas/);
+  await denied(resp({ i0: ['c1'] }, { 'c2|c1': -5 }), /Coberturas inválidas/);
+  await denied(resp({ i0: ['c1'] }, null, 'L0'), /mudaram/);
+  await resp({ i0: ['c2'], i1: ['c1'] }, { 'c2|c1': 1000, 'c2|c3': 1800 });
+  const r = (await asCommit('admin', 'select * from public.mom_admin_get()')).rows[0];
+  assert.equal(r.lote_id, 'L1');
+  assert.deepEqual(r.resp, { i0: ['c2'], i1: ['c1'] });
+  assert.deepEqual(r.cov, { 'c2|c1': 1000, 'c2|c3': 1800 });
+  assert.ok(r.preenchido_dia);
+  // outra família não vê o link nem as respostas da primeira (o admin só usa o da própria família)
+  await denied(as('tiF2', 'select * from public.mom_admin_get()'), /Somente o administrador/);
+  // link fechado: não mostra nem aceita respostas
+  await asCommit('admin', 'select public.mom_admin_set(null, false)');
+  assert.equal((await as('anon', 'select public.mom_ler($1) r', [tok])).rows[0].r.aberto, false);
+  await denied(resp({ i0: ['c1'] }), /fechado/);
+  // novo envio apaga as respostas antigas
+  await asCommit('admin', 'select public.mom_admin_set($1, true)', [JSON.stringify(Object.assign({}, lote, { id: 'L2' }))]);
+  const r2 = (await asCommit('admin', 'select * from public.mom_admin_get()')).rows[0];
+  assert.equal(r2.lote_id, 'L2'); assert.equal(r2.resp, null); assert.equal(r2.cov, null);
+  await denied(asCommit('admin', "select public.mom_admin_set('{\"id\":\"L3\"}', true)"), /inválido/);
 });
