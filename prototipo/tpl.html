@@ -255,8 +255,9 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
    <!-- DESPESAS ANUAIS -->
    <sc-if value="{{pIa}}" hint-placeholder-val="{{ false }}">
     <p class="mut" style="margin: 0">Impostos e custos conhecidos cobrados uma vez por ano (podem ser parcelados). Repetem todo ano; “Realizar” abre o Lançar preenchido e encerra só a ocorrência do ano.</p>
+    <p style="margin: 8px 0 0; font-size: 12.5px; color: #3ee0d0">Mostrando só as de {{iaAno}}. Nos anos seguintes elas se repetem e entram nas projeções.</p>
     <sc-for list="{{ia}}" as="x" hint-placeholder-count="5">
-     <div class="card" style="display: flex; gap: 4px; align-items: flex-start"><div style="flex: 1"><b>{{x.d}}</b> <span class="mut">· {{x.c}}</span><div class="num br" style="font-size: 16px">{{x.v}}</div><div class="mut">{{x.pp}} · compra {{x.dt}} · <span style="color: {{x.fc}}">{{x.f}}</span></div><div style="font-size: 11.5px; color: #f5b942">{{x.ini}}</div><button class="b2" style="height: 34px; margin-top: 8px; color: #3ee0d0" onClick="{{x.real}}">Realizar</button></div>
+     <div class="card" style="display: flex; gap: 4px; align-items: flex-start"><div style="flex: 1"><b>{{x.d}}</b> <span class="mut">· {{x.c}}</span><div class="num br" style="font-size: 16px">{{x.v}}</div><div class="mut">{{x.pp}} · compra {{x.dt}} · <span style="color: {{x.fc}}">{{x.f}}</span></div><div style="font-size: 11.5px; color: #f5b942">{{x.ini}}</div><sc-if value="{{x.pend}}" hint-placeholder-val="{{ true }}"><button class="b2" style="height: 34px; margin-top: 8px; color: #3ee0d0" onClick="{{x.real}}">Realizar</button></sc-if><sc-if value="{{x.feito}}" hint-placeholder-val="{{ false }}"><div style="font-size: 11.5px; color: #22c55e; margin-top: 6px">✓ realizada</div></sc-if></div>
      <button class="ib" aria-label="Editar" onClick="{{x.edit}}">PENCIL</button><button class="ib" aria-label="Excluir" onClick="{{x.del}}">XICON</button></div>
     </sc-for>
     <button class="b2" style="width: 100%; margin-top: 12px; color: #3ee0d0" onClick="{{newIa}}">+ Nova despesa anual</button>
@@ -801,6 +802,17 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
  </div></div>
 </sc-if>
 
+<!-- pop-up de renovação de programado -->
+<sc-if value="{{showRnv}}" hint-placeholder-val="{{ false }}">
+ <div class="ov"><div class="sh">
+  <div class="mut">Programado · último pagamento em {{rnv.fim}}</div>
+  <p class="cq" style="margin: 8px 0 0">Deseja renovar <b>{{rnv.d}}</b> ({{rnv.v}} · {{rnv.c}})?</p>
+  <label><span class="lbl2">Renovar até</span><select class="in" value="{{rnv.val}}" onChange="{{rnv.ch}}"><sc-for list="{{rnv.opts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.n}}</option></sc-for></select></label>
+  <div class="yn"><button class="y" onClick="{{rnv.sim}}">Renovar</button><button class="n" onClick="{{rnv.nao}}">Não renovar</button></div>
+  <p style="font-size: 11.5px; color: #5f6d80; margin: 10px 0 0">“Não renovar” mantém o término em {{rnv.fim}}: depois disso o programado deixa de ser cobrado. Dá para mudar o término a qualquer momento em Programados › editar.</p>
+ </div></div>
+</sc-if>
+
 <!-- pop-up de recebimento -->
 <sc-if value="{{showRec}}" hint-placeholder-val="{{ false }}">
  <div class="ov"><div class="sh">
@@ -1025,7 +1037,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
 <sc-if value="{{mPick}}" hint-placeholder-val="{{ false }}">
  <div class="ov"><div class="sh">
   <b class="br" style="font-size: 18px">Associar a “{{pickN}}”</b>
-  <p class="mut" style="margin: 2px 0 6px">Uma categoria pertence a um só gênero: se já estiver em outro, sai de lá.</p>
+  <p class="mut" style="margin: 2px 0 6px">Aparecem só as categorias sem gênero. Para mudar uma categoria de gênero, use Editar categoria.</p>
   <sc-for list="{{pick}}" as="p" hint-placeholder-count="5"><button class="rw" style="width: 100%; text-align: left; min-height: 42px" onClick="{{p.p}}"><span style="color: #3ee0d0; font-weight: 700">+</span><span class="el" style="flex: 1">{{p.n}}</span><span class="mut">{{p.cur}}</span></button></sc-for>
   <button class="b2" style="width: 100%; margin-top: 12px" onClick="{{close}}">Fechar</button>
  </div></div>

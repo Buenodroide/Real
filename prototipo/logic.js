@@ -123,9 +123,13 @@ const progMonth=(S,c,m)=>sumBy(S.progs.filter(p=>p.act!==false&&p.c===c&&m>=p.L0
 const parcMonth=(S,c,m,extra)=>sumBy(S.parcs.concat(extra||[]).filter(p=>p.c===c&&!p.estB),p=>{let s=0;for(let k=0;k<p.n;k++){if(p.stopK!=null&&k>=p.stopK)break;if(mOf(S,addMonths(p.dt,k))===m)s+=inst(p,k)}return s});
 // compromissos do mês atual ainda não cobrados (programados, parcelas e planejados com data futura)
 function pend0(S,c,PO,extra){const M=M0(S);let s=plannedAt(S,c,M,PO);
- S.progs.forEach(p=>{if(p.act===false||p.c!==c||M<p.L0)return;if(occ(S,M,p.dia)>S.today)s+=p.v});
+ S.progs.forEach(p=>{if(p.act===false||p.c!==c||M<p.L0||(p.L1!=null&&M>p.L1))return;if(occ(S,M,p.dia)>S.today&&!has(S,'prog:'+p.id+':'+M))s+=p.v});
  S.parcs.concat(extra||[]).forEach(p=>{if(p.c!==c||p.estB)return;for(let k=0;k<p.n;k++){if(p.stopK!=null&&k>=p.stopK)break;const dt=addMonths(p.dt,k);if(mOf(S,dt)===M&&dt>S.today)s+=inst(p,k)}});
  return s}
+// disponível livre: o disponível do mês menos o que já está comprometido (parcelas, programados e planejados ainda a cobrar)
+function dLivre(S,DA,PO){PO=PO||planOcc(S);const o={};S.cats.forEach(c=>{const p=pend0(S,c.id,PO);o[c.id]={D:Math.max(0,DA[c.id].D-p),p}});return o}
+// programados a renovar: término definido, a partir do dia 10 do mês anterior ao último pagamento, uma vez por término
+const rnvDue=S=>S.progs.filter(p=>p.act!==false&&p.L1!=null&&p.rnvAt!==p.L1&&S.today>=dOf(p.L1-1,10));
 function xAt(S,m,f){let s=0;S.extras.forEach(e=>{for(let Y=Math.floor(m/12)-1;Y<=Math.floor(m/12)+1;Y++){if(Y<e.y0)continue;const dt=Y+'-'+e.md;if(mOf(S,dt)!==m||dt<S.since)continue;if(has(S,'rec:e:'+e.id+':'+Y)||S.skip['e:'+e.id+':'+Y])continue;s+=f(e)}});return s}
 const xdestAt=(S,c,m)=>xAt(S,m,e=>e.dest[c]||0);
 const xincAt=(S,m)=>xAt(S,m,e=>e.v);
