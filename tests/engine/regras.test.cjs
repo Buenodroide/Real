@@ -492,4 +492,13 @@ let c=mk();
  c.ratCovFill('maior');c.ratFillSend();ok('41e. Envio guarda respostas e coberturas',c.state.rat.lote.st==='respondido'&&sumBy(Object.values(c.state.rat.lote.cov),x=>x)===3000);
  const R0=der(c.state)[m.srcs[0].c].R;c.ratExtPrev();c.ratExtOk();const D2=der(c.state);
  ok('41f. Extrair lança a compra no cartão e aplica a cobertura escolhida (sem déficit sobrando)',D2[pobre.id].R>=0&&c.state.led.some(e=>/^rat:/.test(e.id)&&e.card)&&D2[m.srcs[0].c].R===R0-3000&&c.state.rat.open===false,D2[pobre.id].R+' / '+R0+'→'+D2[m.srcs[0].c].R)}
+// 42. Folga futura
+{const c=mk();c.state.rec=false;const S=c.state,DA=der(S),CV=cover(S,DA),F=folgaFut(S,DA),agV=sumBy(alertSt(S,DA).ag,o=>o.net);
+ ok('42a. Folga futura: 18 meses, o pior é o menor fim de mês',F.pv.length===18&&F.pv.every(r=>r.folga>=F.min.folga),B(F.min.folga)+' em '+ml(F.min.m));
+ const r0=F.pv[0];ok('42b. Fim do mês atual = caixa previsto − reservas positivas − cartão a pagar',r0.folga===r0.saldo-r0.accP-r0.dev,B(r0.folga));
+ const base=F.pv.map(r=>r.folga);c.up(s=>{s.ia.push({id:'ia42',d:'Viagem teste',c:s.cats[0].id,v:5000000,p:1,dt:addMonths(s.today,3),f:s.pays[0].id})});
+ const F2=folgaFut(c.state,der(c.state));ok('42c. Uma despesa anual grande no futuro derruba a folga futura daquele mês em diante',F2.min.folga<F.min.folga&&F2.neg!=null,B(F.min.folga)+' → '+B(F2.min.folga)+' em '+ml(F2.min.m));
+ c.state.ia=c.state.ia.filter(x=>x.id!=='ia42');const sem=clone(c.state);sem.extras=[];const F4=folgaFut(sem,der(sem));
+ ok('42d. Receitas anuais entram na folga futura (sem elas, a folga de algum mês cai)',!c.state.extras.length||F4.pv.some((r,i)=>r.folga<F.pv[i].folga),B(F4.min.folga));
+}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;

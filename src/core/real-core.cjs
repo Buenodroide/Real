@@ -167,7 +167,11 @@ function previsao(S,DA,extra){const PO=planOcc(S),M=M0(S),CV=cover(S,DA);let sal
   ent=m===M?sumBy(aguard(S),o=>o.v):sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+xincAt(S,m);
   S.cats.forEach(c=>{const sp=split(c.id,m),o=sp.card+sp.cash,P=m===M?DA[c.id].D:c.vn;card+=sp.card;cus+=sp.cash+(c.auto?0:Math.max(0,P-o))});
   card+=estBFut(S,m);cus+=m===M?CV.Fa:m===M+1?CV.Fp+prevCard:prevCard;prevCard=card;
-  S.cats.forEach(c=>{acc+=proj(S,DA,c,m,0,extra,PO)});saldo+=ent-cus;out.push({m,ent,cus,acc,saldo})}return out}
+  let accP=0;S.cats.forEach(c=>{const v=proj(S,DA,c,m,0,extra,PO);acc+=v;accP+=Math.max(0,v)});saldo+=ent-cus;
+  // folga no fim do mês: caixa previsto − reservas de cada categoria (só servem às próprias despesas; negativas contam zero) − cartão ainda a pagar
+  const dev=card+(m===M?CV.Fp:0);out.push({m,ent,cus,acc,saldo,accP,dev,folga:saldo-accP-dev})}return out}
+// folga futura: o pior fim de mês dos próximos 18 (receitas e despesas anuais, programados, parcelas e planejados incluídos)
+function folgaFut(S,DA){const pv=previsao(S,DA);let w=pv[0];pv.forEach(r=>{if(r.folga<w.folga)w=r});const neg=pv.find(r=>r.folga<0)||null;return {pv,min:w,neg}}
 
 // parcelas ainda por vir de compras estornadas em que o cartão devolveu o valor total (já pagas pelo crédito na fatura)
 function estBFut(S,m){let s=0;S.parcs.forEach(p=>{if(!p.estB)return;for(let k=0;k<p.n;k++){const dt=addMonths(p.dt,k);if(dt<=S.today)continue;if(m==null||mOf(S,dt)===m)s+=inst(p,k)}});return s}
@@ -1007,7 +1011,11 @@ class Component extends DCLogic {
   const fmtP=x=>x.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
   const cov={nec:brl(CV.P),folga:brl(CV.folga),pct:fmtP(CV.pct),pctW:fmtP(AL.pctW),lim:lim+'%',col:low?'#ff5a5a':'#22c55e',
    rows:[['Saldo atual nas instituições',CV.saldo],['− Reservas acumuladas (negativas contam zero)',-CV.R],['− Disponível ainda a gastar no mês'+(CV.pp?' (inclui '+brl(CV.ppD)+' de programados a pagar)':''),-CV.D],['− Faturas fechadas ainda não pagas',-CV.Fa],['− Fatura aberta (compras no cartão até hoje)',-CV.Fp]].concat(CV.Ce?[['− Parcelas futuras de compras estornadas (já cobertas pelo crédito na fatura)',-CV.Ce]]:[]).map(r=>({l:r[0],v:brl(r[1])})),
-   ppR:CV.ppR?'Programados a pagar que passam do disponível ('+brl(CV.ppR)+') já estão dentro das reservas.':'',hasPpR:CV.ppR>0};
+   ppR:CV.ppR?'Programados a pagar que passam do disponível ('+brl(CV.ppR)+') já estão dentro das reservas.':'',hasPpR:CV.ppR>0,
+   ...(()=>{if(S.pg!=='saldo')return {};const FF=folgaFut(S,DA),w=FF.min,bad=w.folga<0;
+    return {futV:brl(w.folga),futM:ml(w.m),futC:bad?'#ff5a5a':'#22c55e',
+     futTxt:bad?'Em '+ml(FF.neg.m)+' os compromissos e planos passam do dinheiro previsto: falta '+brl(-FF.neg.folga)+'. Reveja planejados, despesas anuais ou parcelas antes disso.':'Nos próximos 18 meses, as receitas previstas cobrem as dívidas e os planos.',
+     futRows:FF.pv.filter((r,i)=>i<12).map(r=>({m:ml(r.m),v:brl(r.folga),c:r.folga<0?'#ff5a5a':r===w?'#f5b942':'#9aa8ba'})),futOn:!!S.futOpen,futT:S.futOpen?'Ocultar mês a mês':'Ver mês a mês',futTg:()=>this.setState({futOpen:!S.futOpen}),goProj:()=>this.setState({pg:'proj'})}})()};
   const agL=AL.ag.map(o=>({n:o.x.n,v:brl(o.v),q:ddmm(o.exp)+(o.k==='e'&&o.net!==o.v?' · '+brl(o.net)+' livres':'')}));
   const waitUntil=addDays(wS(S,M),15);
   // pop-ups (ordem: receitas → déficit → orçamento acima da renda → alerta → planejados vencidos)
@@ -1252,6 +1260,6 @@ class Component extends DCLogic {
  }
 }
 
-return {Component,cover,der,deficits,cardSt,bankBal,sync,addDays,M0,mOf,wS,wE,occ,alertSt,renda,incOcc,pendAsk,inst,addMonths,kClose,closeDt,dueDt,previsao,proj,sumBy,LEMPTY,shareC,lastD,dOf,allCards,xDest,brl,ml,seed,kOf,cStr,toC,planOcc,nat,estBFut,ddmm,fechAt,catBy,clone,infSeries,infWin,ipcaLast,spendCM,MON,anCmp,anProj,resNeed,spendX,habEst,infPoint,memRole,platDay,sheetRows,setIpca,ipcaOut,esperadoMes,recebidoMes,lembDue,ratParse,ratSplit,dLivre,rnvDue,pend0};
+return {Component,cover,der,deficits,cardSt,bankBal,sync,addDays,M0,mOf,wS,wE,occ,alertSt,renda,incOcc,pendAsk,inst,addMonths,kClose,closeDt,dueDt,previsao,proj,sumBy,LEMPTY,shareC,lastD,dOf,allCards,xDest,brl,ml,seed,kOf,cStr,toC,planOcc,nat,estBFut,ddmm,fechAt,catBy,clone,infSeries,infWin,ipcaLast,spendCM,MON,anCmp,anProj,resNeed,spendX,habEst,infPoint,memRole,platDay,sheetRows,setIpca,ipcaOut,esperadoMes,recebidoMes,lembDue,ratParse,ratSplit,dLivre,rnvDue,pend0,folgaFut};
 }
 module.exports=Object.assign(makeCore(class{constructor(p){this.props=p}}),{makeCore});

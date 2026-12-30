@@ -574,7 +574,11 @@ class Component extends DCLogic {
   const fmtP=x=>x.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
   const cov={nec:brl(CV.P),folga:brl(CV.folga),pct:fmtP(CV.pct),pctW:fmtP(AL.pctW),lim:lim+'%',col:low?'#ff5a5a':'#22c55e',
    rows:[['Saldo atual nas instituições',CV.saldo],['− Reservas acumuladas (negativas contam zero)',-CV.R],['− Disponível ainda a gastar no mês'+(CV.pp?' (inclui '+brl(CV.ppD)+' de programados a pagar)':''),-CV.D],['− Faturas fechadas ainda não pagas',-CV.Fa],['− Fatura aberta (compras no cartão até hoje)',-CV.Fp]].concat(CV.Ce?[['− Parcelas futuras de compras estornadas (já cobertas pelo crédito na fatura)',-CV.Ce]]:[]).map(r=>({l:r[0],v:brl(r[1])})),
-   ppR:CV.ppR?'Programados a pagar que passam do disponível ('+brl(CV.ppR)+') já estão dentro das reservas.':'',hasPpR:CV.ppR>0};
+   ppR:CV.ppR?'Programados a pagar que passam do disponível ('+brl(CV.ppR)+') já estão dentro das reservas.':'',hasPpR:CV.ppR>0,
+   ...(()=>{if(S.pg!=='saldo')return {};const FF=folgaFut(S,DA),w=FF.min,bad=w.folga<0;
+    return {futV:brl(w.folga),futM:ml(w.m),futC:bad?'#ff5a5a':'#22c55e',
+     futTxt:bad?'Em '+ml(FF.neg.m)+' os compromissos e planos passam do dinheiro previsto: falta '+brl(-FF.neg.folga)+'. Reveja planejados, despesas anuais ou parcelas antes disso.':'Nos próximos 18 meses, as receitas previstas cobrem as dívidas e os planos.',
+     futRows:FF.pv.filter((r,i)=>i<12).map(r=>({m:ml(r.m),v:brl(r.folga),c:r.folga<0?'#ff5a5a':r===w?'#f5b942':'#9aa8ba'})),futOn:!!S.futOpen,futT:S.futOpen?'Ocultar mês a mês':'Ver mês a mês',futTg:()=>this.setState({futOpen:!S.futOpen}),goProj:()=>this.setState({pg:'proj'})}})()};
   const agL=AL.ag.map(o=>({n:o.x.n,v:brl(o.v),q:ddmm(o.exp)+(o.k==='e'&&o.net!==o.v?' · '+brl(o.net)+' livres':'')}));
   const waitUntil=addDays(wS(S,M),15);
   // pop-ups (ordem: receitas → déficit → orçamento acima da renda → alerta → planejados vencidos)
