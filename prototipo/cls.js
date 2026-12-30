@@ -271,7 +271,7 @@ class Component extends DCLogic {
    s.fontes.forEach(f=>{f.L0=M;const key='f:'+f.id+':'+M,dt=occ(s,M,f.dia);if(f.got0){if(dt>=s.today)s.led.push({id:'rec:'+key,t:'rec',dt:s.today,b:f.b,v:0,d:f.n+' (recebida antes do Real)'})}else if(dt<s.today)s.snz[key]=s.today});
    s.progs.forEach(p=>p.L0=M);
    s.ia.forEach(x=>x.done={});
-   Object.assign(s,{scr:'app',rec:true,alertOn:true,pdefOn:true,pg:'plano',modal:null})})}
+   Object.assign(s,{scr:'app',onbDt:this.state.today,rec:true,alertOn:true,pdefOn:true,pg:'plano',modal:null})})}
  advance(n){const S=this.state,before=S.led.length,M=M0(S);
   this.up(s=>{const d0=s.today;for(let i=1;i<=n;i++)platDay(s.plat,addDays(d0,i));s.today=addDays(s.today,n);s.recDate=addDays(s.today,3);Object.assign(s,{rec:true,alertOn:true,pdefOn:true,recMode:'q'})});
   setTimeout(()=>{const T=this.state,news=T.led.length-before,M2=M0(T);this.toast('Hoje é '+ddmm(T.today)+'/'+T.today.slice(2,4)+'. '+(M2>M?'O mês virou para '+ml(M2)+': as sobras foram para as reservas. ':'')+news+' registro(s) automático(s) criados.')},0)}
@@ -597,7 +597,7 @@ class Component extends DCLogic {
   const over=allocN-rd,showPdef=app&&over>0&&!S.modal&&!showRec&&!showCov&&!showLem&&['lancar','padrao','rd','extras','xdist'].indexOf(pg)<0;
   // orçamento negativo neste mês: reequilibrar reduzindo reservas (dá para continuar negativo; volta a pedir no dia seguinte ou se piorar)
   const rebNeed=Math.max(0,-AL.hj),rebAcked=S.rebAck&&S.rebAck.d===S.today&&rebNeed<=S.rebAck.need;
-  const showReb=app&&rebNeed>0&&(S.rebOpen||!rebAcked)&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef;
+  const showReb=app&&rebNeed>0&&(S.rebOpen||!rebAcked&&S.onbDt!==S.today)&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef;
   const showAlert=app&&S.alertOn&&!!AL.fut&&!showReb&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef;
   const planDue=app?PO.find(o=>o.dt<S.today&&!(S.planSn&&S.planSn[o.k+o.x.id+(o.Y||'')]>=S.today)):null;
   const showPlan=!!planDue&&!S.modal&&!showRec&&!showCov&&!showLem&&!showPdef&&!showAlert&&!showReb&&pg!=='lancar';
