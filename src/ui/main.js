@@ -9,6 +9,7 @@ import { prepararInstalacao, InstrucoesInstalar, instalar, podeInstalar } from '
 import { FamilySync, reapply } from '../data/sync.js';
 import { realSeed, hojeLocal } from '../data/real-seed.js';
 import { loadState, familyDoc, prefsOf, FAMILY_KEYS, PREF_KEYS } from '../data/split.js';
+import { montarLote } from '../mom/logica.js';
 import { exportJson, exportCsv, baixar } from '../data/exportar.js';
 import { montarPlat, carregarPlat, aplicarAcao, aposOperacao } from '../data/plat.js';
 import { Entrar, Esqueci, NovaSenha, Codigo, BoasVindas, Aviso, Seguranca, ChaveNova, traduz } from './auth.js';
@@ -71,6 +72,57 @@ class RealApp extends core.Component {
     rpc(sb, 'log_access').catch(() => {});
     this.carregarPlat();
     this.carregarIpca();
+    this.momCarregar();
+  }
+
+  // ---------------------------------------------------------- MOM: o link de verdade (só o administrador)
+  // O envio, o link aberto ou fechado e as respostas ficam na tabela mom do banco (só da própria família).
+  momSig(S) {
+    const R = S.rat || {}, L = R.lote;
+    return { lote: L ? JSON.stringify([L.id, L.its.length, R.prin || [], R.out || []]) : '', open: !!R.open, st: L ? L.st : null };
+  }
+
+  async momCarregar() {
+    if (!this.props.adminOk) return;
+    try {
+      const r = (await rpc(sb, 'mom_admin_get'))[0];
+      this._mom = r;
+      if (this.state.momTok !== r.token) this.setState({ momTok: r.token });
+      this.momResp(r);
+      if (!this._momSig) this._momSig = this.momSig(this.state);
+    } catch { /* sem conexão: tenta de novo na próxima conferência */ }
+  }
+
+  // respostas que chegaram pelo link entram no envio que está aguardando
+  momResp(r) {
+    const L = (this.state.rat || {}).lote;
+    if (!L || !r || r.lote_id !== L.id || !r.resp || L.st === 'extraido') return;
+    const igual = L.st === 'respondido' && JSON.stringify(L.resp) === JSON.stringify(r.resp) && JSON.stringify(L.cov || null) === JSON.stringify(r.cov || null);
+    if (igual) return;
+    this.ratUp((x) => { x.lote.resp = r.resp; x.lote.cov = r.cov || null; x.lote.quando = r.preenchido_dia || this.state.today; x.lote.st = 'respondido'; });
+    this.toast('Chegaram as respostas do MOM. Toque em “Extrair respostas”.');
+  }
+
+  // novo envio ou link aberto/fechado: grava no banco
+  async momGravar() {
+    if (!this.props.adminOk || !this._momSig) return;
+    const S = this.state, sig = this.momSig(S), antes = this._momSig;
+    if (sig.lote === antes.lote && sig.open === antes.open) return;
+    this._momSig = sig;
+    const R = S.rat || {}, L = R.lote;
+    let lote = null;
+    if (L && sig.lote !== antes.lote && L.st === 'aguardando') {
+      // se a pessoa já respondeu este envio, não apaga as respostas: elas entram e o resto fica para depois
+      try {
+        const r = (await rpc(sb, 'mom_admin_get'))[0];
+        if (r && r.lote_id === L.id && r.resp) { this.momResp(r); this.toast('A pessoa já tinha respondido: os gastos novos ficam para o próximo envio.'); return; }
+      } catch { /* segue: o envio abaixo avisa se não houver conexão */ }
+      const nome = (c) => ((S.cats || []).find((x) => x.id === c) || {}).n || '';
+      const cats = (R.prin || []).map((id) => ({ id, n: nome(id), g: 'p' })).concat((R.out || []).map((id) => ({ id, n: nome(id), g: 'o' })));
+      const DA = core.der(S);
+      lote = montarLote(L, cats, (c) => (DA[c] ? DA[c].R : 0));
+    }
+    try { await rpc(sb, 'mom_admin_set', { p_lote: lote, p_aberto: sig.open }); } catch (e) { this._momSig = antes; this.toast('MOM: ' + traduz(e)); }
   }
 
   // IPCA do IBGE guardado no banco (a função do servidor atualiza uma vez por dia)
@@ -109,6 +161,7 @@ class RealApp extends core.Component {
     // preferências deste aparelho
     clearTimeout(this._pt);
     this._pt = setTimeout(() => { try { localStorage.setItem(prefsKey(this.props.eu.user_id), JSON.stringify(prefsOf(this.state))); } catch { /* sem espaço */ } }, 500);
+    if (this.props.adminOk) { this.momGravar(); if (this.state.pg === 'rat' && ps.pg !== 'rat') this.momCarregar(); }
     if (this.podeGravar) {
       if (this.sync.hasPending(this.state)) this.sync.schedule(this.state);
       return;
@@ -128,6 +181,7 @@ class RealApp extends core.Component {
 
   async conferir() {
     if (this.state.modal || document.visibilityState !== 'visible') return;
+    if (this.props.adminOk && (this.state.rat || {}).lote && this.state.rat.lote.st === 'aguardando') this.momCarregar();
     try { await this.sync.check(); } catch { /* sem conexão: tenta na próxima */ }
   }
 
@@ -234,6 +288,15 @@ class RealApp extends core.Component {
           this.carregarPlat();
         },
         upd: async () => { await this.carregarPlat(); this.toast('Dados atualizados.'); },
+      });
+    }
+    // MOM: link de verdade, com o código guardado no banco (depois do #: não vai para servidores nem registros)
+    if (v.rat) {
+      const url = S.momTok ? location.origin + '/mom/#' + S.momTok : '';
+      Object.assign(v.rat, {
+        url: url || 'carregando o link…',
+        copy: async () => { if (!url) return; try { await navigator.clipboard.writeText(url); this.toast('Link copiado.'); } catch { this.toast('Não foi possível copiar. Toque e segure o link para copiar.'); } },
+        fill: () => { if (url) window.open(url, '_blank', 'noopener'); },
       });
     }
     // "Pular tudo": no protótipo carregava a família de exemplo; aqui conclui a configuração

@@ -8,6 +8,7 @@
 // 4. O ditado deixa de ser simulado: textos do aviso vêm do app (microfone de verdade).
 // 5. Entra o cartão "Sua conta" nas Configurações (segurança, verificação em duas etapas,
 //    exportação dos dados da família, sair).
+// 6. MOM: o botão da simulação do preenchimento abre o link de verdade.
 
 const isEl = (n) => Array.isArray(n);
 const text = (n) => (typeof n === 'string' ? n : n[2].map(text).join(''));
@@ -25,7 +26,7 @@ function walk(n, fn, parent = null) {
 
 export function ajustar(body) {
   const root = ['#root', {}, body];
-  const done = { sim: 0, demo: 0, redo: 0, aceite: 0, voz: 0, conta: 0 };
+  const done = { sim: 0, demo: 0, redo: 0, aceite: 0, voz: 0, conta: 0, mom: 0 };
 
   walk(root, (c) => {
     if (!isEl(c)) return;
@@ -42,6 +43,7 @@ export function ajustar(body) {
     if (c === 'Fale o valor…') { done.voz++; return '{{vozTit}}'; }
     if (c.startsWith('Simulação do ditado')) { done.voz++; return '{{vozTxt}}'; }
     if (c === '“45,90”') { done.voz++; return '{{vozBtn}}'; }
+    if (c === 'Ver como a pessoa preenche (só no protótipo)') { done.mom++; return 'Abrir o link (como a pessoa vê)'; }
   });
 
   // "Sua conta": antes do cartão "Membros da família", nas Configurações
@@ -63,7 +65,7 @@ export function ajustar(body) {
     return true;
   });
 
-  const esperado = { sim: 1, demo: 1, redo: 1, voz: 3, conta: 1 };
+  const esperado = { sim: 1, demo: 1, redo: 1, voz: 3, conta: 1, mom: 1 };
   for (const [k, n] of Object.entries(esperado)) {
     if (done[k] !== n) throw new Error(`Ajuste "${k}" do app não encontrou o trecho esperado no modelo (${done[k]} de ${n}). Revise scripts/app-ajustes.mjs.`);
   }

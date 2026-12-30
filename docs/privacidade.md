@@ -62,6 +62,11 @@ administrador); isolamento dos dados de cada família no próprio banco; papéis
 diferentes; chaves administrativas guardadas apenas nos cofres dos serviços; backups diários
 criptografados; testes automáticos de acesso indevido entre contas a cada mudança do app.
 
+**Link do MOM (só administrador).** O administrador pode enviar gastos do cartão adicional a um
+link sem login. Quem abre o link vê apenas os gastos enviados (data, descrição, valor) e, das
+categorias escolhidas para o formulário, o nome e o saldo da reserva no momento do envio. O link
+usa um código aleatório longo, só funciona enquanto estiver aberto e fecha ao extrair as respostas.
+
 ## 7. Seus direitos (art. 18 da LGPD)
 Você pode pedir confirmação e acesso aos dados, correção, anonimização ou exclusão, portabilidade,
 informação sobre compartilhamento e revisão de decisões. **A exportação completa dos dados da família
