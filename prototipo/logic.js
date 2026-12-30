@@ -187,8 +187,9 @@ function cover(S,DA){DA=DA||der(S);const M=M0(S);const saldo=sumBy(S.banks,b=>ba
 function alertSt(S,DA){DA=DA||der(S);const CV=cover(S,DA),ag=aguard(S),agV=sumBy(ag,o=>o.net),hj=CV.folga+agV,FF=folgaFut(S,DA),now=hj<0,fut=!now&&FF.neg?FF.neg:null;
  return {CV,ag,agV,hj,FF,now,fut,show:now||!!fut,wait:false,pctW:CV.P>0?hj/CV.P*100:100}}
 // reequilíbrio: de quais reservas sai o que falta (proporcional a todas ou só às marcadas); nunca passa do que cada reserva tem
-function rebModel(S,DA){DA=DA||der(S);const A=alertSt(S,DA),need=Math.max(0,-A.hj);
- const srcs=S.cats.filter(c=>DA[c.id].R>0).map(c=>({c:c.id,cap:DA[c.id].R})).sort((a,b)=>b.cap-a.cap);return {need,srcs,A}}
+// etapa 'res': reduz reservas; etapa 'disp' (quando as reservas não bastam): reduz o disponível do mês
+function rebModel(S,DA,st){DA=DA||der(S);const A=alertSt(S,DA),need=Math.max(0,-A.hj),k=st==='disp'?'D':'R';
+ const srcs=S.cats.filter(c=>DA[c.id][k]>0).map(c=>({c:c.id,cap:DA[c.id][k]})).sort((a,b)=>b.cap-a.cap);return {need,srcs,A,st:st==='disp'?'disp':'res'}}
 function rebFill(m,sel){const L=sel?m.srcs.filter(s=>sel[s.c]):m.srcs,tot=sumBy(L,s=>s.cap),take=Math.min(m.need,tot),V={};let acc=0;
  L.forEach((s,i)=>{const v=i===L.length-1?take-acc:Math.floor(take*s.cap/(tot||1));if(v>0){V[s.c]=Math.min(v,s.cap);acc+=V[s.c]}});return V}
 // renda considerada no orçamento: receitas mensais + (receitas anuais − parte já destinada) ÷ 12
@@ -202,7 +203,7 @@ const renda=S=>sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+Math.round(sumBy(
 // reserva; sem, entra no disponível do mês (o que sobrar vai para a reserva na virada).
 const numPct=s=>{const x=+String(s==null?'':s).trim().replace('%','').replace(',','.');return isFinite(x)?Math.round(x*100)/100:NaN};
 const pctTxt=p=>String(p).replace('.',',')+'%';
-const recebidoMes=(S,L)=>sumBy(S.led.filter(e=>e.t==='rec'&&mOf(S,e.dt)===L),e=>e.v)-sumBy(S.led.filter(e=>e.t==='xr'&&mOf(S,e.dt)===L),e=>e.v);
+const recebidoMes=(S,L)=>sumBy(S.led.filter(e=>e.t==='rec'&&mOf(S,e.dt)===L),e=>e.v)-sumBy(S.led.filter(e=>e.t==='xr'&&!e.cut&&mOf(S,e.dt)===L),e=>e.v);
 const esperadoMes=(S,L)=>sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+sumBy(S.extras,e=>{const Y=Math.floor(L/12);return [Y-1,Y,Y+1].some(y=>y>=e.y0&&mOf(S,y+'-'+e.md)===L)?e.v-xDest(e):0});
 const pctDe=(c,base)=>Math.round(base*c.pct/100);
 function aplicaPct(S){const M=M0(S),esp=esperadoMes(S,M),rec=recebidoMes(S,M);S.cats.forEach(c=>{if(!(c.pct>0))return;c.vn=pctDe(c,esp);if(M>=(c.pctL0||0))c.v=pctDe(c,rec)})}

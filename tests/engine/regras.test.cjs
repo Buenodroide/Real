@@ -517,4 +517,14 @@ let c=mk();
  ok('44b. Em conjunto: a falta de uma reserva é compensada pelas outras',A2.CV.R===Math.max(0,Rs)&&A2.hj===A1.hj+(A1.CV.R-A2.CV.R)&&A2.hj>A1.hj,B(A1.hj)+' → '+B(A2.hj));
  const F1=A1.FF.pv,F2=A2.FF.pv;ok('44c. Em conjunto, os próximos meses usam o total das reservas',F2.every((r,i)=>r.accP===Math.max(0,r.acc)&&r.folga>=F1[i].folga),'ok');
  S.resMode='cat';ok('44d. Volta ao padrão ao trocar de novo',alertSt(S).hj===A1.hj,'ok')}
+// 45. Reservas não bastam: reequilíbrio segue para o disponível
+{const c=mk();c.state.rec=false;coverAll(c);const A0=alertSt(c.state),drop=A0.hj+A0.CV.R+Math.floor(A0.CV.D/2);const L0=M0(c.state),rec0=recebidoMes(c.state,L0);
+ c.up(s=>{s.led.push({id:'adj45',t:'adj',dt:s.today,b:s.banks[0].id,v:-drop,d:'teste'})});c.setState({covPend:null,modal:null,rebOpen:true});
+ let w=c.renderVals();ok('45a. Reservas não bastam: o aviso diz que será necessário reduzir do disponível',w.showReb&&w.rebPouco&&/reduzir do disponível/.test(w.rebPoucoT)&&/seguir para o disponível/.test(w.rebGoT),w.rebPoucoT);
+ w.rebTot();w=c.renderVals();w.rebGo();w=c.renderVals();
+ ok('45b. Depois de zerar as reservas, abre a tela do disponível',w.showReb&&w.rebTit==='Reduzir o disponível'&&w.rebL.length>0&&sumBy(c.state.cats,x=>Math.max(0,der(c.state)[x.id].R))===0,w.rebIntro);
+ const sel={};sel[c.state.cats.find(x=>der(c.state)[x.id].D>0).id]=1;c.setState({rebSel:sel});w=c.renderVals();w.rebSelB();w=c.renderVals();
+ const marc=Object.keys(c.state.rebV||{});ok('45c. Proporcional (marcadas) no disponível usa só as marcadas',marc.every(k=>sel[k]),marc.join(','));
+ w.rebTot();w=c.renderVals();w.rebGo();const A2=alertSt(c.state);
+ ok('45d. Reduzido o disponível, o orçamento do mês volta a zero; não conta como gasto nem mexe nas receitas',A2.hj>=0&&recebidoMes(c.state,L0)===rec0&&!c.renderVals().showReb,B(A2.hj))}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;

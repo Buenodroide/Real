@@ -906,15 +906,15 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
 <!-- reequilíbrio: orçamento negativo neste mês -->
 <sc-if value="{{showReb}}" hint-placeholder-val="{{ false }}">
  <div class="ov"><div class="sh" style="border-color: #ef4444">
-  <b class="br" style="font-size: 19px; color: #ff5a5a">Orçamento negativo</b>
-  <p style="margin: 6px 0 0; color: #cfd7e2">Você prometeu <b class="num" style="color: #ff5a5a">{{rebNeed}}</b> a mais do que tem e vai receber neste mês. Reduza reservas para reequilibrar.</p>
+  <b class="br" style="font-size: 19px; color: #ff5a5a">{{rebTit}}</b>
+  <p style="margin: 6px 0 0; color: #cfd7e2">{{rebIntro}}</p>
   <div style="display: flex; align-items: baseline; gap: 8px; margin-top: 8px"><span class="mut">Falta reduzir</span><b class="num br" style="font-size: 20px; color: {{rebFc}}">{{rebFalta}}</b></div>
   <div style="display: flex; gap: 8px; margin-top: 8px"><button class="b2" style="flex: 1; color: #3ee0d0" onClick="{{rebTot}}">Proporcional (todas)</button><button class="b2" style="flex: 1; color: #3ee0d0" onClick="{{rebSelB}}">Proporcional (marcadas)</button></div>
-  <p class="mut" style="margin: 6px 0 0">Para usar só algumas reservas, marque as bolinhas delas e toque em “Proporcional (marcadas)”. Também dá para digitar os valores.</p>
-  <div class="card"><sc-for list="{{rebL}}" as="r" hint-placeholder-count="4"><div class="rw"><button aria-label="Marcar reserva" style="display: flex; align-items: center; min-height: 38px" onClick="{{r.tg}}"><span class="dot {{r.on}}"></span></button><span style="flex: 1; min-width: 0"><span class="el" style="display: block">{{r.n}}</span><span style="font-size: 11px; color: #4ade80">{{r.cap}}</span></span><input class="in num" inputMode="decimal" placeholder="0" aria-label="Reduzir" style="width: 96px; height: 38px; text-align: right" value="{{r.val}}" onChange="{{r.ch}}"></div></sc-for></div>
+  <p class="mut" style="margin: 6px 0 0">{{rebHelp}}</p>
+  <div class="card"><sc-for list="{{rebL}}" as="r" hint-placeholder-count="4"><div class="rw"><button aria-label="Marcar categoria" style="display: flex; align-items: center; min-height: 38px" onClick="{{r.tg}}"><span class="dot {{r.on}}"></span></button><span style="flex: 1; min-width: 0"><span class="el" style="display: block">{{r.n}}</span><span style="font-size: 11px; color: {{rebCapC}}">{{r.cap}}</span></span><input class="in num" inputMode="decimal" placeholder="0" aria-label="Reduzir" style="width: 96px; height: 38px; text-align: right" value="{{r.val}}" onChange="{{r.ch}}"></div></sc-for></div>
   <sc-if value="{{rebPouco}}" hint-placeholder-val="{{ false }}"><p style="margin: 8px 0 0; font-size: 12.5px; color: #f5b942">{{rebPoucoT}}</p></sc-if>
-  <sc-if value="{{rebOk}}" hint-placeholder-val="{{ false }}"><button class="go" style="width: 100%; margin-top: 12px" onClick="{{rebGo}}">Reduzir reservas</button></sc-if>
-  <sc-if value="{{rebNo}}" hint-placeholder-val="{{ true }}"><button class="b2" style="width: 100%; margin-top: 12px; opacity: .55" onClick="{{rebGo}}">Reduzir reservas (complete o valor)</button></sc-if>
+  <sc-if value="{{rebOk}}" hint-placeholder-val="{{ false }}"><button class="go" style="width: 100%; margin-top: 12px" onClick="{{rebGo}}">{{rebGoT}}</button></sc-if>
+  <sc-if value="{{rebNo}}" hint-placeholder-val="{{ true }}"><button class="b2" style="width: 100%; margin-top: 12px; opacity: .55" onClick="{{rebGo}}">{{rebGoT}} (complete o valor)</button></sc-if>
   <button style="display: block; width: 100%; margin-top: 12px; font-size: 12.5px; color: #8696aa; text-decoration: underline; min-height: 36px" onClick="{{rebKeep}}">Continuar negativo por enquanto</button>
  </div></div>
 </sc-if>

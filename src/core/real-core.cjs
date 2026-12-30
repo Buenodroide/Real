@@ -189,8 +189,9 @@ function cover(S,DA){DA=DA||der(S);const M=M0(S);const saldo=sumBy(S.banks,b=>ba
 function alertSt(S,DA){DA=DA||der(S);const CV=cover(S,DA),ag=aguard(S),agV=sumBy(ag,o=>o.net),hj=CV.folga+agV,FF=folgaFut(S,DA),now=hj<0,fut=!now&&FF.neg?FF.neg:null;
  return {CV,ag,agV,hj,FF,now,fut,show:now||!!fut,wait:false,pctW:CV.P>0?hj/CV.P*100:100}}
 // reequilíbrio: de quais reservas sai o que falta (proporcional a todas ou só às marcadas); nunca passa do que cada reserva tem
-function rebModel(S,DA){DA=DA||der(S);const A=alertSt(S,DA),need=Math.max(0,-A.hj);
- const srcs=S.cats.filter(c=>DA[c.id].R>0).map(c=>({c:c.id,cap:DA[c.id].R})).sort((a,b)=>b.cap-a.cap);return {need,srcs,A}}
+// etapa 'res': reduz reservas; etapa 'disp' (quando as reservas não bastam): reduz o disponível do mês
+function rebModel(S,DA,st){DA=DA||der(S);const A=alertSt(S,DA),need=Math.max(0,-A.hj),k=st==='disp'?'D':'R';
+ const srcs=S.cats.filter(c=>DA[c.id][k]>0).map(c=>({c:c.id,cap:DA[c.id][k]})).sort((a,b)=>b.cap-a.cap);return {need,srcs,A,st:st==='disp'?'disp':'res'}}
 function rebFill(m,sel){const L=sel?m.srcs.filter(s=>sel[s.c]):m.srcs,tot=sumBy(L,s=>s.cap),take=Math.min(m.need,tot),V={};let acc=0;
  L.forEach((s,i)=>{const v=i===L.length-1?take-acc:Math.floor(take*s.cap/(tot||1));if(v>0){V[s.c]=Math.min(v,s.cap);acc+=V[s.c]}});return V}
 // renda considerada no orçamento: receitas mensais + (receitas anuais − parte já destinada) ÷ 12
@@ -204,7 +205,7 @@ const renda=S=>sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+Math.round(sumBy(
 // reserva; sem, entra no disponível do mês (o que sobrar vai para a reserva na virada).
 const numPct=s=>{const x=+String(s==null?'':s).trim().replace('%','').replace(',','.');return isFinite(x)?Math.round(x*100)/100:NaN};
 const pctTxt=p=>String(p).replace('.',',')+'%';
-const recebidoMes=(S,L)=>sumBy(S.led.filter(e=>e.t==='rec'&&mOf(S,e.dt)===L),e=>e.v)-sumBy(S.led.filter(e=>e.t==='xr'&&mOf(S,e.dt)===L),e=>e.v);
+const recebidoMes=(S,L)=>sumBy(S.led.filter(e=>e.t==='rec'&&mOf(S,e.dt)===L),e=>e.v)-sumBy(S.led.filter(e=>e.t==='xr'&&!e.cut&&mOf(S,e.dt)===L),e=>e.v);
 const esperadoMes=(S,L)=>sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+sumBy(S.extras,e=>{const Y=Math.floor(L/12);return [Y-1,Y,Y+1].some(y=>y>=e.y0&&mOf(S,y+'-'+e.md)===L)?e.v-xDest(e):0});
 const pctDe=(c,base)=>Math.round(base*c.pct/100);
 function aplicaPct(S){const M=M0(S),esp=esperadoMes(S,M),rec=recebidoMes(S,M);S.cats.forEach(c=>{if(!(c.pct>0))return;c.vn=pctDe(c,esp);if(M>=(c.pctL0||0))c.v=pctDe(c,rec)})}
@@ -1230,12 +1231,19 @@ class Component extends DCLogic {
    showPdef,pdefTxt:'Seu orçamento supera sua renda mensal em '+brl(Math.max(0,over))+'.',pdefSub:'Os valores mensais das categorias somam '+brl(allocN)+' e sua renda mensal considerada é '+brl(rd)+'. O orçamento não pode passar da renda: reduza as categorias no Padrão (ou corrija as receitas, se estiverem erradas). Até lá, só Lançar, Padrão e Receitas ficam disponíveis.',
    pdefFix:()=>set({pg:'padrao'}),pdefOk:()=>set({pg:'rd'}),
    showAlert,alertOk:()=>set({alertOn:false}),alertSaldo:()=>set({alertOn:false,pg:'saldo'}),alertM:AL.fut?ml(AL.fut.m):'',alertF:AL.fut?brl(-AL.fut.folga):'',alertProj:()=>set({alertOn:false,pg:'proj'}),
-   showReb,...(()=>{if(!showReb)return {};const m=rebModel(S,DA),V=S.rebV||{},sel=S.rebSel||{},used=sumBy(m.srcs,s=>V[s.c]||0),avail=sumBy(m.srcs,s=>s.cap),falta=Math.max(0,m.need-used),ok=falta===0||used>=avail,nSel=Object.keys(sel).filter(k=>sel[k]).length;
-    return {rebNeed:brl(m.need),rebFalta:brl(falta),rebFc:falta?'#ff5a5a':'#22c55e',rebOk:ok,rebNo:!ok,rebPouco:avail<m.need,rebPoucoT:'Suas reservas somam '+brl(avail)+': mesmo zerando todas, ainda faltam '+brl(m.need-avail)+'.',
-     rebTot:()=>this.setState({rebV:rebFill(m)}),rebSelB:()=>{if(!nSel)return this.toast('Marque as bolinhas das reservas que podem ser reduzidas.');this.setState({rebV:rebFill(m,sel)})},
-     rebL:m.srcs.map(s=>({n:cn(s.c),cap:'reserva '+brl(s.cap),on:sel[s.c]?'on':'',tg:()=>this.setState(x=>({rebSel:Object.assign({},x.rebSel,{[s.c]:!sel[s.c]})})),val:V[s.c]?cStr(V[s.c]):'',ch:e=>{const v=Math.max(0,Math.min(toC(e.target.value),s.cap));this.setState(x=>({rebV:Object.assign({},x.rebV,{[s.c]:v})}))}})),
-     rebGo:()=>{if(!ok)return;const ts=Date.now();this.up(s=>{Object.keys(V).forEach(c=>{if(V[c]>0)put(s,{id:uid('rb'),t:'rini',dt:s.today,c,v:-V[c],d:'Reequilíbrio do orçamento',ts})});s.rebOpen=false;s.rebV=null;s.rebSel=null});this.toast('Reservas reduzidas em '+brl(used)+'.')},
-     rebKeep:()=>this.setState({rebOpen:false,rebV:null,rebSel:null,rebAck:{d:S.today,need:m.need}})}})(),
+   showReb,...(()=>{if(!showReb)return {};const m0=rebModel(S,DA,'res'),st=S.rebStage==='disp'||!m0.srcs.length?'disp':'res',m=st==='res'?m0:rebModel(S,DA,'disp');
+    const V=S.rebV||{},sel=S.rebSel||{},used=sumBy(m.srcs,s=>V[s.c]||0),avail=sumBy(m.srcs,s=>s.cap),falta=Math.max(0,m.need-used),pouco=avail<m.need,ok=falta===0||used>=avail,nSel=Object.keys(sel).filter(k=>sel[k]).length,isR=st==='res';
+    const dispAll=isR?sumBy(S.cats,c=>DA[c.id].D):0;
+    return {rebTit:isR?'Orçamento negativo':'Reduzir o disponível',rebIntro:isR?'Você prometeu '+brl(m.need)+' a mais do que tem e vai receber neste mês. Reduza reservas para reequilibrar.':'As reservas não bastaram. Faltam '+brl(m.need)+': escolha de quais categorias sai a redução do disponível deste mês.',
+     rebNeed:brl(m.need),rebFalta:brl(falta),rebFc:falta?'#ff5a5a':'#22c55e',rebOk:ok,rebNo:!ok,rebPouco:pouco,
+     rebPoucoT:isR?'Mesmo zerando todas as reservas ('+brl(avail)+'), ainda faltam '+brl(m.need-avail)+': será necessário reduzir do disponível. Ao confirmar, a próxima tela mostra o disponível de cada categoria.':'Mesmo zerando todo o disponível ('+brl(avail)+'), ainda faltam '+brl(m.need-avail)+'. O orçamento continuará negativo.',
+     rebGoT:isR?(pouco&&dispAll>0?'Reduzir reservas e seguir para o disponível':'Reduzir reservas'):'Reduzir o disponível',rebCapC:isR?'#4ade80':'#7dd3fc',
+     rebTot:()=>this.setState({rebV:rebFill(m)}),rebSelB:()=>{if(!nSel)return this.toast('Marque as bolinhas das categorias que podem ser reduzidas.');this.setState({rebV:rebFill(m,sel)})},
+     rebHelp:'Para usar só algumas '+(isR?'reservas':'categorias')+', marque as bolinhas e toque em “Proporcional (marcadas)”. Também dá para digitar os valores.',
+     rebL:m.srcs.map(s=>({n:cn(s.c),cap:(isR?'reserva ':'disponível ')+brl(s.cap),on:sel[s.c]?'on':'',tg:()=>this.setState(x=>({rebSel:Object.assign({},x.rebSel,{[s.c]:!sel[s.c]})})),val:V[s.c]?cStr(V[s.c]):'',ch:e=>{const v=Math.max(0,Math.min(toC(e.target.value),s.cap));this.setState(x=>({rebV:Object.assign({},x.rebV,{[s.c]:v})}))}})),
+     rebGo:()=>{if(!ok)return;const ts=Date.now(),next=isR&&pouco&&dispAll>0;this.up(s=>{Object.keys(V).forEach(c=>{if(V[c]>0)put(s,isR?{id:uid('rb'),t:'rini',dt:s.today,c,v:-V[c],d:'Reequilíbrio do orçamento',ts}:{id:uid('rd'),t:'xr',toD:1,cut:1,dt:s.today,c,v:-V[c],d:'Reequilíbrio do orçamento (disponível)',ts})});s.rebV=null;s.rebSel=null;s.rebStage=next?'disp':null;s.rebOpen=next});
+      this.toast((isR?'Reservas reduzidas':'Disponível reduzido')+' em '+brl(used)+'.'+(next?' Agora, o disponível.':''));if(next)setTimeout(()=>{try{document.querySelectorAll('.sh').forEach(e=>{e.scrollTop=0})}catch(_){}},50)},
+     rebKeep:()=>this.setState({rebOpen:false,rebV:null,rebSel:null,rebStage:null,rebAck:{d:S.today,need:m.need}})}})(),
    showPlan,planTxt:planDue?'“'+planDue.x.d+'” estava previsto para '+ddmm(planDue.dt)+'. Aconteceu?':'',planYes:()=>planDue&&this.realizar(planDue),planNo:()=>{const k=planDue.k+planDue.x.id+(planDue.Y||'');this.up(s=>{s.planSn=s.planSn||{};s.planSn[k]=addDays(s.today,7)})},
    mEstp:S.modal==='estp',estpN:S.estp?(S.parcs.find(q=>q.id===S.estp.id)||{}).d:'',estA:S.estp&&S.estp.opt==='A'?'sel':'',estB:S.estp&&S.estp.opt==='B'?'sel':'',pickA:()=>this.setState(s=>({estp:Object.assign({},s.estp,{opt:'A'})})),pickB:()=>this.setState(s=>({estp:Object.assign({},s.estp,{opt:'B'})})),estpOk:()=>this.estParcOk(),
    mImp:S.modal==='imp',impV:(()=>{const r=S.imp;if(!r)return {res:[],plan:[],hist:'',estF:[],hasEstF:false,estFT:'',disp:[],hasDisp:false,dispQ:'',fat:[],hasFat:false,histNeg:'',histSub:'',fora:'',hasFora:false,err:'',hasErr:false};const g={};r.hist.forEach(x=>{g[x.n]=(g[x.n]||0)+1});
