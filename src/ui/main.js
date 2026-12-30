@@ -119,8 +119,8 @@ class RealApp extends core.Component {
       } catch { /* segue: o envio abaixo avisa se não houver conexão */ }
       const nome = (c) => ((S.cats || []).find((x) => x.id === c) || {}).n || '';
       const cats = (R.prin || []).map((id) => ({ id, n: nome(id), g: 'p' })).concat((R.out || []).map((id) => ({ id, n: nome(id), g: 'o' })));
-      const DA = core.der(S);
-      lote = montarLote(L, cats, (c) => (DA[c] ? DA[c].R : 0));
+      const DA = core.der(S), DL = core.dLivre(S, DA);
+      lote = montarLote(L, cats, (c) => (DA[c] ? { D: DL[c].D, R: DA[c].R } : null));
     }
     try { await rpc(sb, 'mom_admin_set', { p_lote: lote, p_aberto: sig.open }); } catch (e) { this._momSig = antes; this.toast('MOM: ' + traduz(e)); }
   }

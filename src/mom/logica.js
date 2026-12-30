@@ -7,18 +7,30 @@ export function dividir(v, n) {
   return Array.from({ length: n }, (_, i) => s * (b + (i === 0 ? r : 0)));
 }
 
-// déficits que as escolhas causam e de onde a pessoa pode cobrir (só categorias do formulário)
-export function deficits(lote, resp) {
-  const R = {}, hit = {};
-  for (const c of lote.cats) R[c.id] = c.R;
+// saldo de cada categoria do formulário depois das escolhas: o gasto sai primeiro do disponível
+// (já sem o que está comprometido no mês) e depois da reserva, como no app
+export function saldos(lote, resp) {
+  const S = {};
+  for (const c of lote.cats) S[c.id] = { D: c.D || 0, R: c.R || 0 };
+  const gasto = {};
   for (const it of lote.its) {
     const cs = resp[it.id] || [];
     if (!cs.length) continue;
-    dividir(it.v, cs.length).forEach((p, j) => { const c = cs[j]; if (c in R) { R[c] -= p; hit[c] = 1; } });
+    dividir(it.v, cs.length).forEach((p, j) => { if (cs[j] in S) gasto[cs[j]] = (gasto[cs[j]] || 0) + p; });
   }
-  const defs = Object.keys(hit).map((c) => ({ c, need: -R[c] })).filter((x) => x.need > 0);
-  const srcs = lote.cats.map((c) => c.id).filter((c) => R[c] > 0 && !defs.some((x) => x.c === c))
-    .sort((a, b) => R[b] - R[a]).map((c) => ({ c, cap: R[c] }));
+  for (const c in gasto) {
+    const x = S[c], r = x.D - gasto[c];
+    if (r >= 0) x.D = r; else { x.D = 0; x.R += r; }
+  }
+  return { S, hit: gasto };
+}
+
+// déficits que as escolhas causam e de onde a pessoa pode cobrir (só reservas das categorias do formulário)
+export function deficits(lote, resp) {
+  const { S, hit } = saldos(lote, resp);
+  const defs = Object.keys(hit).map((c) => ({ c, need: -S[c].R })).filter((x) => x.need > 0);
+  const srcs = lote.cats.map((c) => c.id).filter((c) => S[c].R > 0 && !defs.some((x) => x.c === c))
+    .sort((a, b) => S[b].R - S[a].R).map((c) => ({ c, cap: S[c].R }));
   return { defs, srcs };
 }
 
@@ -51,9 +63,10 @@ export function situacao(m, V) {
 
 // envio do administrador: só o que a pessoa precisa ver
 export function montarLote(L, cats, saldo) {
+  // saldo(c) = { D: disponível livre (sem o comprometido no mês), R: reserva }
   return {
     id: L.id,
     its: L.its.map((x) => ({ id: x.id, dm: x.dm, d: x.d, pa: x.pa || '', v: x.v })),
-    cats: cats.map((c) => ({ id: c.id, n: c.n, g: c.g, R: Math.round(saldo(c.id) || 0) })),
+    cats: cats.map((c) => { const s = saldo(c.id) || {}; return { id: c.id, n: c.n, g: c.g, D: Math.round(s.D || 0), R: Math.round(s.R || 0) }; }),
   };
 }

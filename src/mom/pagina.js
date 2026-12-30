@@ -1,7 +1,7 @@
 // Página do link do MOM: quem usa o cartão adicional escolhe até 3 categorias por gasto e,
 // se faltar saldo, cobre com as reservas das categorias do formulário. Não precisa de login:
 // o código do link (depois do #, que não vai para servidores nem registros) é a autorização.
-import { dividir, deficits, preencher, situacao } from './logica.js';
+import { saldos, deficits, preencher, situacao } from './logica.js';
 
 const URL_SB = process.env.REAL_SUPABASE_URL;
 const CHAVE = process.env.REAL_SUPABASE_ANON_KEY;
@@ -46,7 +46,14 @@ function telaMensagem(tit, txt) {
   mostrar(el('div', { class: 'card' }, el('b', { class: 'br', style: 'font-size:18px' }, tit), el('p', { class: 'mut' }, txt)));
 }
 
-function opcao(it, c) {
+// disponível (azul-claro) e reserva (verde) de cada categoria, já com as escolhas feitas até agora
+function valores(s) {
+  return el('span', { class: 'vals' },
+    el('span', { style: 'color:#7dd3fc' }, brl(s.D) + ' (disp)'),
+    el('span', { style: `color:${s.R < 0 ? '#ff5a5a' : '#4ade80'}` }, brl(s.R) + ' (reserva)'));
+}
+
+function opcao(it, c, S) {
   const l = resp[it.id] || [], on = l.indexOf(c.id) >= 0;
   return el('button', {
     class: 'op', style: c.g === 'o' ? 'padding-left:14px' : '',
@@ -55,14 +62,15 @@ function opcao(it, c) {
       if (i >= 0) a.splice(i, 1); else { if (a.length >= 3) return aviso('No máximo 3 categorias por gasto.'); a.push(c.id); }
       resp[it.id] = a; telaEscolhas();
     },
-  }, el('span', { class: 'dot' + (on ? ' on' : '') }), c.n);
+  }, el('span', { class: 'dot' + (on ? ' on' : '') }), el('span', { style: 'flex:1;min-width:0' }, c.n), valores(S[c.id]));
 }
 
 function telaEscolhas() {
   const prin = lote.cats.filter((c) => c.g === 'p'), out = lote.cats.filter((c) => c.g === 'o');
+  const S = saldos(lote, resp).S;
   mostrar(
     el('b', { class: 'br', style: 'font-size:18px' }, 'MOM'),
-    el('p', { class: 'mut', style: 'margin:2px 0 8px' }, 'Escolha até 3 categorias para cada gasto. O valor é dividido em partes iguais entre as categorias escolhidas.'),
+    el('p', { class: 'mut', style: 'margin:2px 0 8px' }, 'Escolha até 3 categorias para cada gasto. O valor é dividido em partes iguais entre as categorias escolhidas. Ao lado de cada categoria, o que ainda há disponível e na reserva, já contando as escolhas feitas aqui.'),
     jaRespondido ? el('p', { style: 'font-size:12.5px;color:#f5b942;margin:0 0 6px' }, 'Estes gastos já foram respondidos. Enviar de novo substitui as respostas anteriores.') : null,
     lote.its.map((it) => {
       const n = (resp[it.id] || []).length, oo = !!outras[it.id];
@@ -70,9 +78,9 @@ function telaEscolhas() {
         el('div', { style: 'display:flex;gap:8px' },
           el('b', { style: 'flex:1;font-size:13.5px' }, `(${it.dm}) - (${it.d}${it.pa ? ' · ' + it.pa : ''}) - (${brl(it.v)})`),
           el('span', { class: 'num', style: `color:${n ? '#3ee0d0' : '#6b7a8e'};font-size:12px` }, n + '/3')),
-        prin.map((c) => opcao(it, c)),
+        prin.map((c) => opcao(it, c, S)),
         out.length ? el('button', { class: 'op', style: 'color:#3ee0d0', onclick: () => { outras[it.id] = !oo; telaEscolhas(); } }, oo ? 'Ocultar outras' : 'Outras') : null,
-        oo ? out.map((c) => opcao(it, c)) : null);
+        oo ? out.map((c) => opcao(it, c, S)) : null);
     }),
     el('button', { class: 'y', style: 'width:100%;margin-top:12px', onclick: aoEnviar }, 'Enviar'),
   );
@@ -111,7 +119,7 @@ function telaCobertura() {
           telaCobertura();
         });
         return el('div', { class: 'rw' }, el('span', { style: 'flex:1;min-width:0' }, el('span', { class: 'el', style: 'display:block' }, nome(s.c)),
-          el('span', { class: 'mut', style: 'font-size:11px' }, 'reserva ' + brl(s.cap))), inp);
+          el('span', { style: 'font-size:11px;color:#4ade80' }, brl(s.cap) + ' (reserva)')), inp);
       }))),
     st.falta && sobraTotal <= 0 ? el('p', { style: 'margin:8px 0 0;font-size:12.5px;color:#f5b942' }, `As reservas das categorias do formulário não bastam. Os ${brl(st.falta)} que faltam serão resolvidos por quem administra.`) : null,
     st.pode
