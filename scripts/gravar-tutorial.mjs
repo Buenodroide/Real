@@ -128,13 +128,13 @@ try {
   await leg('Programados', 'Em Programados ficam as contas de todo mês, como aluguel e internet. O Real lança cada uma no dia certo.');
 
   // 6. Mais
-  await toca(botao('Plano $')); await toca(botao('Mais: Reserva, Futuro e Análise de gastos'), 1000);
+  await toca(botao('Plano $')); await toca(botao('Mais: Reserva, Futuro, Análise de gastos e Evolução patrimonial'), 1000);
   await leg(etapa('Mais opções'), 'No botão » ficam os gráficos dos seus gastos, a reserva, o cenário futuro e a análise de gastos com a inflação.');
   await toca(botao('Reserva'), 1200);
   await leg('Reserva', 'Reserva mostra quanto está guardado em cada grupo: a sobra do mês vira reserva para os meses seguintes.');
-  await toca(botao('Plano $')); await toca(botao('Mais: Reserva, Futuro e Análise de gastos')); await toca(botao('Futuro'), 1200);
+  await toca(botao('Plano $')); await toca(botao('Mais: Reserva, Futuro, Análise de gastos e Evolução patrimonial')); await toca(botao('Futuro'), 1200);
   await leg('Cenário futuro', 'O Cenário futuro mostra quanto você terá guardado lá na frente, se continuar no mesmo ritmo.');
-  await toca(botao('Plano $')); await toca(botao('Mais: Reserva, Futuro e Análise de gastos')); await toca(botao('Análise de gastos'), 1200);
+  await toca(botao('Plano $')); await toca(botao('Mais: Reserva, Futuro, Análise de gastos e Evolução patrimonial')); await toca(botao('Análise de gastos'), 1200);
   await leg('Análise de gastos', 'A Análise de gastos compara os seus gastos com a inflação oficial (IPCA do IBGE), atualizada todo dia.');
 
   // 7. Padrão
