@@ -104,8 +104,14 @@ class RealApp extends core.Component {
       this.momResp(r);
       if (!this._momSig) {
         // o link guarda os saldos do momento do envio: se mudaram (ou faltam), atualiza
+        // (mom_admin_get não devolve o envio: lê o que o link mostra, pela mesma função da página)
         const sig = this.momSig(this.state), L = (this.state.rat || {}).lote;
-        const guardado = r.lote && L && r.lote.id === L.id && Array.isArray(r.lote.cats) ? this.momSal(r.lote.cats) : sig.sal;
+        let guardado = sig.sal;
+        if (L && L.st === 'aguardando' && r.lote_id === L.id && !r.resp) {
+          guardado = '';
+          try { const v = await rpc(sb, 'mom_ler', { p_token: r.token }); if (v && v.lote && v.lote.id === L.id && Array.isArray(v.lote.cats)) guardado = this.momSal(v.lote.cats); } catch { /* sem leitura: reenvia */ }
+        }
+        if (this._momSig) return;
         this._momSig = Object.assign({}, sig, { sal: guardado });
         this.momGravar();
       }
