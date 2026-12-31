@@ -152,7 +152,7 @@ function proj(S,DA,c,T,delta,extra,PO){PO=PO||planOcc(S);const M=M0(S),d=DA[c.id
  for(let m=M+1;m<=T;m++){const o=progMonth(S,c.id,m)+parcMonth(S,c.id,m,extra)+plannedAt(S,c.id,m,PO);b+=xdestAt(S,c.id,m)+(c.auto?c.vn-o:-Math.max(0,o-c.vn))}
  return b}
 // projeção de 18 meses. Saldo = caixa previsto (inclui o dinheiro das reservas); itens no cartão saem no mês do pagamento da fatura
-function previsao(S,DA,extra){const PO=planOcc(S),M=M0(S),CV=cover(S,DA);let saldo=CV.saldo;const out=[];
+function previsao(S,DA,extra,N){N=N||18;const PO=planOcc(S),M=M0(S),CV=cover(S,DA);let saldo=CV.saldo;const out=[];
  const isC=f=>{const p=payBy(S,f);return !!(p&&p.cred)};
  const split=(c,m)=>{let card=0,cash=0;
   const add=(v,cr)=>{if(cr)card+=v;else cash+=v};
@@ -161,13 +161,26 @@ function previsao(S,DA,extra){const PO=planOcc(S),M=M0(S),CV=cover(S,DA);let sal
   else{S.progs.forEach(p=>{if(p.act!==false&&p.c===c&&m>=p.L0&&(p.L1==null||m<=p.L1))add(p.v,isC(p.f))});card+=parcMonth(S,c,m,extra)}
   PO.forEach(o=>{if(o.x.c===c)add(planIn(o,m),isC(o.x.f))});return {card,cash}};
  let prevCard=0;
- for(let m=M;m<M+18;m++){let ent,cus=0,acc=0,card=0;
+ for(let m=M;m<M+N;m++){let ent,cus=0,acc=0,card=0;
   ent=m===M?sumBy(aguard(S),o=>o.v):sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+xincAt(S,m);
   S.cats.forEach(c=>{const sp=split(c.id,m),o=sp.card+sp.cash,P=m===M?DA[c.id].D:c.vn;card+=sp.card;cus+=sp.cash+(c.auto?0:Math.max(0,P-o))});
   card+=estBFut(S,m);cus+=m===M?CV.Fa:m===M+1?CV.Fp+prevCard:prevCard;prevCard=card;
   let accP=0;S.cats.forEach(c=>{const v=proj(S,DA,c,m,0,extra,PO);acc+=v;accP+=Math.max(0,v)});if(S.resMode==='pool')accP=Math.max(0,acc);saldo+=ent-cus;
   // folga no fim do mês: caixa previsto − reservas (por categoria: só servem às próprias despesas, negativas contam zero; em conjunto: o total) − cartão ainda a pagar
   const dev=card+(m===M?CV.Fp:0);out.push({m,ent,cus,acc,saldo,accP,dev,folga:saldo-accP-dev})}return out}
+// ----- evolução patrimonial: dinheiro em todas as instituições -----
+// saldo somado dos bancos no fim do dia dt (só lançamentos até essa data)
+function patAt(S,dt){let v=0;S.led.forEach(e=>{if(!e.b||e.dt>dt)return;
+ if(e.t==='bini'||e.t==='rec'||e.t==='est'||e.t==='adj')v+=e.v;else if(e.t==='buy'||e.t==='fat')v-=e.v});return v}
+// histórico mês a mês (mês do Real), do primeiro mês no Real até hoje
+function patHist(S){const M=M0(S);let d0=S.since||S.today;S.led.forEach(e=>{if(e.b&&e.dt<d0)d0=e.dt});const m0=mOf(S,d0),out=[];for(let m=Math.min(m0,M);m<=M;m++){const dt=m===M?S.today:wE(S,m);out.push({m,dt,v:patAt(S,dt)})}return out}
+// ritmo anual de aumento dos preços do seu perfil de consumo: média dos últimos 3 anos do IPCA de cada categoria, pesada pelo valor mensal
+function patRate(S){const kL=ipcaLast(S),n=Math.min(36,kL-IK0);if(n<12)return {r:0,n:0};let w=0,acc=0;
+ S.cats.forEach(c=>{const v=c.vn||c.v||0;if(v<=0)return;const it=infItem(S,c.id)||'geral',a=ipcaLvl(it,kL)/ipcaLvl(it,kL-n);acc+=v*(Math.pow(a,12/n)-1);w+=v});
+ return {r:w?acc/w:0,n}}
+// projeção do fim de cada mês: receitas e gastos previstos (programados, parcelas, planejados, anuais) com os gastos corrigidos por esse ritmo
+function patProj(S,N,DA){DA=DA||der(S);const pv=previsao(S,DA,null,N),R=patRate(S).r;let extra=0;
+ return pv.map((x,i)=>{extra+=x.cus*(Math.pow(1+R,i/12)-1);return {m:x.m,v:Math.round(x.saldo-extra)}})}
 // folga futura: o pior fim de mês dos próximos 18 (receitas e despesas anuais, programados, parcelas e planejados incluídos)
 function folgaFut(S,DA){const pv=previsao(S,DA);let w=pv[0];pv.forEach(r=>{if(r.folga<w.folga)w=r});const neg=pv.find(r=>r.folga<0)||null;return {pv,min:w,neg}}
 

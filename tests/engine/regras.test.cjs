@@ -533,4 +533,10 @@ let c=mk();
  c.setState({pg:'hist',modal:null});const w=c.renderVals(),h=w.hist;
  ok('46a. Mostra valor, data, hora e forma de pagamento, do mais recente ao mais antigo',h.length>=2&&h[0].d==='Devolução'&&h[0].est&&h[1].d==='Padaria'&&h[1].v===B(12345)&&h[1].hr==='14:05'&&h[1].dt===ddmm(S.today)+'/'+S.today.slice(2,4)&&h[1].f===S.pays[0].n,h[1].dt+' '+h[1].hr+' '+h[1].f);
  ok('46b. Compras com mais de 60 dias e gastos automáticos (sem hora) não aparecem',!h.some(x=>x.d==='Antiga')&&h.every(x=>x.hr),h.length+' itens')}
+// 47. Evolução patrimonial
+{const c=mk();c.state.rec=false;const S=c.state,DA=der(S),H=patHist(S),P=patProj(S,13,DA),pv=previsao(S,DA,null,13),RT=patRate(S);
+ ok('47a. Hoje, o patrimônio é a soma dos saldos de todas as instituições',H[H.length-1].v===cover(S,DA).saldo,B(H[H.length-1].v));
+ ok('47b. A projeção do mês atual é a mesma da previsão; nos seguintes, os gastos crescem pelo ritmo do perfil de consumo',P[0].v===pv[0].saldo&&RT.r>0&&RT.r<0.2&&P[12].v<pv[12].saldo,(RT.r*100).toFixed(2)+'% a.a.');
+ c.up(s=>{s.led.push({id:'p47',t:'adj',dt:addDays(s.today,-40),b:s.banks[0].id,v:10000,d:'teste'})});
+ const H2=patHist(c.state);ok('47c. O histórico começa no primeiro registro de saldo e cada mês usa só os lançamentos até o fim dele',H2.length>=2&&H2[0].v===patAt(c.state,H2[0].dt),H2.length+' meses')}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;

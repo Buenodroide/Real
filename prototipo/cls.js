@@ -1,12 +1,12 @@
 const PAYCOL={cc:'#22c55e',pb:'#3b82f6',pt:'#e0218a'};
 const PG={
  lancar:{tab:'lancar',t:'Lançar'},hist:{tab:'lancar',t:'Histórico de lançamentos',up:'lancar'},
- plano:{tab:'plano',t:'Plano $',row:[['rd','Receitas & Despesas'],['parc','Parcelas'],['prog','Programados'],['graf','»','Mais: Reserva, Futuro e Análise de gastos']]},
+ plano:{tab:'plano',t:'Plano $',row:[['rd','Receitas & Despesas'],['parc','Parcelas'],['prog','Programados'],['graf','»','Mais: Reserva, Futuro, Análise de gastos e Evolução patrimonial']]},
  rd:{tab:'plano',t:'Receitas & Despesas',up:'plano',row:[['extras','Receitas anuais'],['ia','Despesas anuais']]},
  extras:{tab:'plano',t:'Receitas anuais',up:'rd'},xdist:{tab:'plano',t:'Distribuir receita anual',up:'extras'},ia:{tab:'plano',t:'Despesas anuais',up:'rd'},
  parc:{tab:'plano',t:'Parcelamentos',up:'plano'},prog:{tab:'plano',t:'Programados',up:'plano'},
- graf:{tab:'plano',t:'Mais · Gráficos',up:'plano',row:[['reserva','Reserva'],['futuro','Futuro'],['inflacao','Análise de gastos']]},
- inflacao:{tab:'plano',t:'Análise de gastos',up:'graf'},
+ graf:{tab:'plano',t:'Mais · Gráficos',up:'plano',row:[['reserva','Reserva'],['futuro','Futuro'],['inflacao','Análise de gastos'],['patrimonio','Evolução patrimonial']]},
+ inflacao:{tab:'plano',t:'Análise de gastos',up:'graf'},patrimonio:{tab:'plano',t:'Evolução patrimonial',up:'graf'},
  reserva:{tab:'plano',t:'Reserva',up:'graf'},futuro:{tab:'plano',t:'Cenário futuro',up:'graf',row:[['gp','Gastos planejados'],['proj','Projeção']]},
  gp:{tab:'plano',t:'Gastos planejados',up:'futuro'},proj:{tab:'plano',t:'Projeção · 18 meses',up:'futuro'},
  padrao:{tab:'padrao',t:'Padrão'},saldo:{tab:'saldo',t:'Saldo',row:[['cred','Cartões']]},cred:{tab:'saldo',t:'Cartões de crédito',up:'saldo'},
@@ -235,6 +235,37 @@ class Component extends DCLogic {
    if(P){s.recent=[c].concat(s.recent.filter(x=>x!==c)).slice(0,40);s.L=Object.assign({},LEMPTY);s.realize=null}
    s.modal=null;s.covPend=null;s.covVal={};s.covSel={}});
   this.toast(P?(S.L.est?'Estorno lançado ✓':'Lançado em '+ml(M0(S))+' ✓')+(trs.length?' Déficit coberto.':''):'Déficit coberto.')}
+ // evolução patrimonial: histórico (linha cheia) e projeção (curva clara, opcional)
+ patView(S){const set=x=>this.setState(x),mode=S.patM||'m',proj=S.patP!==false,M=M0(S),H=patHist(S),Y=+S.today.slice(0,4);
+  const RT=patRate(S),pct=v=>(v*100).toFixed(1).replace('.',',')+'%';
+  let hist=[],pj=[];
+  if(mode==='a'){const ys={};H.forEach(x=>{const y=+x.dt.slice(0,4);ys[y]=x});hist=Object.keys(ys).sort().map(y=>({l:+y===Y?'hoje':String(y),v:ys[y].v}));
+   const N=mOf(S,(Y+3)+'-12-31')-M+1,P=patProj(S,N);[1,2,3].forEach(k=>{const m=mOf(S,(Y+k)+'-12-31'),x=P.find(q=>q.m===m);if(x)pj.push({l:String(Y+k),v:x.v})})}
+  else{const src=mode==='m'?H.slice(-13):H;hist=src.map(x=>({l:x.m===M?'hoje':ml(x.m),v:x.v}));pj=patProj(S,13).slice(0,13).map(x=>({l:ml(x.m),v:x.v}))}
+  if(!proj)pj=[];
+  // gráfico
+  const W=340,Hh=190,pl=46,pr=10,pt=12,pb=26,all=hist.concat(pj),vs=all.map(x=>x.v);let lo=Math.min(0,...vs),hi=Math.max(1,...vs);
+  const raw=(hi-lo)/4,mag=Math.pow(10,Math.floor(Math.log10(raw||1))),step=[1,2,2.5,5,10].find(s=>s*mag>=raw)*mag;lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;if(hi===lo)hi=lo+step;
+  const n=all.length,X=i=>pl+(n<2?0:(W-pl-pr)*i/(n-1)),Yp=v=>pt+(Hh-pt-pb)*(hi-v)/(hi-lo),f=v=>v.toFixed(1);
+  const kfmt=v=>{const a=Math.abs(v)/100;return (v<0?'−':'')+(a>=1e6?(a/1e6).toFixed(1).replace('.',',')+' mi':a>=1e3?Math.round(a/1e3)+' mil':Math.round(a))};
+  const ticks=[];for(let v=lo;v<=hi+1e-6;v+=step)ticks.push({y:f(Yp(v)),ty:f(Yp(v)+3),t:kfmt(v)});
+  const line=(pts)=>pts.map((p,i)=>(i?'L':'M')+f(p[0])+' '+f(p[1])).join(' ');
+  const hp=hist.map((x,i)=>[X(i),Yp(x.v)]),pp=pj.length&&hist.length?[hp[hp.length-1]].concat(pj.map((x,i)=>[X(hist.length+i),Yp(x.v)])):[];
+  const area=hp.length>1?line(hp)+' L'+f(hp[hp.length-1][0])+' '+f(Yp(Math.max(lo,0)))+' L'+f(hp[0][0])+' '+f(Yp(Math.max(lo,0)))+' Z':'';
+  const every=Math.max(1,Math.ceil(n/6)),hi0=hist.length-1,xl=all.map((x,i)=>({x:f(X(i)),t:x.l,show:(i-hi0)%every===0})).filter(x=>x.show);
+  const dots=hp.map(p=>({x:f(p[0]),y:f(p[1])}));
+  // resumo
+  const last=hist.length?hist[hist.length-1].v:0,prev=hist.length>1?hist[hist.length-2].v:null,first=H.length?H[0].v:0;
+  const dif=mode==='i'?last-first:prev!=null?last-prev:null;
+  const difT=dif==null?'Ainda sem período anterior para comparar.':(dif>=0?'+ ':'− ')+brl(Math.abs(dif))+(mode==='m'?' em relação ao fim do mês anterior':mode==='a'?' em relação ao fim do ano anterior':' desde o primeiro registro ('+(H.length?ml(H[0].m):'')+')');
+  const pEnd=pj.length?pj[pj.length-1]:null;
+  return {patM:mode,patMm:mode==='m'?'on':'',patMa:mode==='a'?'on':'',patMi:mode==='i'?'on':'',setPatM:()=>set({patM:'m'}),setPatA:()=>set({patM:'a'}),setPatI:()=>set({patM:'i'}),
+   patProjOn:proj?'on':'',togPatProj:()=>set({patP:!proj}),patHoje:brl(last),patDif:difT,patDifC:dif==null?'#8696aa':dif>=0?'#22c55e':'#ff5a5a',
+   patW:W,patH:Hh,patTicks:ticks,patXl:xl,patXly:Hh-8,patLine:hp.length>1?line(hp):'',patArea:area,patDots:dots,patProj:pp.length?line(pp):'',hasPatProj:pp.length>0,patProjDots:pp.slice(1).map(p=>({x:f(p[0]),y:f(p[1])})),
+   patZero:f(Yp(0)),patL:pl,patR:W-pr,
+   patPend:pEnd?'Projeção para '+pEnd.l+': '+brl(pEnd.v)+'.':'',hasPatPend:!!pEnd,
+   patNota:'A projeção parte do saldo de hoje e soma as receitas previstas (mensais e anuais) menos os gastos previstos: planejados, programados, parcelas, despesas anuais e faturas do cartão. Os gastos crescem '+pct(RT.r)+' ao ano, a média dos últimos '+(RT.n/12)+' anos do IPCA das categorias do seu perfil de consumo. As receitas não são corrigidas.',
+   patInfo:'Soma do saldo de todas as instituições (bancos e contas) no fim de cada '+(mode==='a'?'ano':'mês')+'. Faturas do cartão em aberto não são descontadas até serem pagas.'}}
  realizar(o){const S=this.state,p=payBy(S,o.x.f),cr=!!(p&&p.cred),parc=o.x.p>1&&cr;
   this.setState({pg:'lancar',modal:null,realize:{k:o.k,id:o.x.id,Y:o.Y},L:Object.assign({},LEMPTY,{cents:o.x.v,parc,np:parc?o.x.p:2,desc:o.x.d,c:o.x.c,other:S.favs.indexOf(o.x.c)<0,f:cr&&parc?null:o.x.f,card:cr?o.x.f:null})});
   this.toast('Confira os dados e toque em Lançar. O item planejado será encerrado.')}
@@ -734,7 +765,7 @@ class Component extends DCLogic {
       dt:ddmm(e.dt)+'/'+e.dt.slice(2,4),hr:hm(e.ts),f:f?pn(f):'—',fc:f?pc(f):'#8696aa'}});
     return {hist,histNone:!hist.length}})(),
    pHome:is('plano'),pRd:is('rd'),pExtras:is('extras'),pX:is('xdist'),pParc:is('parc'),pProg:is('prog'),
-   pCred:is('cred'),pRes:is('reserva'),pFut:is('futuro'),pGp:is('gp'),pProj:is('proj'),pIa:is('ia'),pGraf:is('graf'),pInf:is('inflacao'),inf,
+   pCred:is('cred'),pRes:is('reserva'),pFut:is('futuro'),pGp:is('gp'),pProj:is('proj'),pIa:is('ia'),pGraf:is('graf'),pInf:is('inflacao'),pPat:is('patrimonio'),...(is('patrimonio')?this.patView(S):{}),inf,
    groups,allD:kk(sumBy(S.cats,c=>DL[c.id].D)),allR:kk(sumBy(S.cats,c=>DA[c.id].R)),allP:kk(sumBy(S.cats,c=>c.v)),
    tPlano:tpl('plano'),hPlano:hdr('plano',['Categoria','D','R','P']),
    newGenre:()=>this.editGenre(null),newCat:()=>this.editCat(null),
