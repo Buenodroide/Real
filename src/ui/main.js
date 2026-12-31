@@ -77,12 +77,13 @@ class RealApp extends core.Component {
 
   // ---------------------------------------------------------- MOM: o link de verdade (só o administrador)
   // O envio, o link aberto ou fechado e as respostas ficam na tabela mom do banco (só da própria família).
-  // categorias do envio com o disponível livre e a reserva de agora
+  // categorias do envio com o disponível e a reserva de agora
   momCats(S) {
     const R = S.rat || {}, nome = (c) => ((S.cats || []).find((x) => x.id === c) || {}).n || '';
     const cats = (R.prin || []).map((id) => ({ id, n: nome(id), g: 'p' })).concat((R.out || []).map((id) => ({ id, n: nome(id), g: 'o' })));
-    const DA = core.der(S), DL = core.dLivre(S, DA);
-    return { cats, saldo: (c) => (DA[c] ? { D: DL[c].D, R: DA[c].R } : null) };
+    // os mesmos números do Plano $ (disponível e reserva)
+    const DA = core.der(S);
+    return { cats, saldo: (c) => (DA[c] ? { D: DA[c].D, R: DA[c].R } : null) };
   }
   // assinatura dos saldos mostrados no link (para mantê-los em dia enquanto ninguém respondeu)
   momSal(cats) { return JSON.stringify(cats.map((c) => [c.id, Math.round(c.D == null ? -1 : c.D), Math.round(c.R || 0)])); }

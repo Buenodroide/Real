@@ -63,7 +63,7 @@ export function situacao(m, V) {
 
 // envio do administrador: só o que a pessoa precisa ver
 export function montarLote(L, cats, saldo) {
-  // saldo(c) = { D: disponível livre (sem o comprometido no mês), R: reserva }
+  // saldo(c) = { D: disponível, R: reserva } (os mesmos números do Plano $)
   return {
     id: L.id,
     its: L.its.map((x) => ({ id: x.id, dm: x.dm, d: x.d, pa: x.pa || '', v: x.v })),
