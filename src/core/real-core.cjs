@@ -444,7 +444,7 @@ function platDay(P,today){const me=memAll(P).find(m=>m.me);if(me&&!P.log.some(l=
 
 const PAYCOL={cc:'#22c55e',pb:'#3b82f6',pt:'#e0218a'};
 const PG={
- lancar:{tab:'lancar',t:'Lançar'},
+ lancar:{tab:'lancar',t:'Lançar'},hist:{tab:'lancar',t:'Histórico de lançamentos',up:'lancar'},
  plano:{tab:'plano',t:'Plano $',row:[['rd','Receitas & Despesas'],['parc','Parcelas'],['prog','Programados'],['graf','»','Mais: Reserva, Futuro e Análise de gastos']]},
  rd:{tab:'plano',t:'Receitas & Despesas',up:'plano',row:[['extras','Receitas anuais'],['ia','Despesas anuais']]},
  extras:{tab:'plano',t:'Receitas anuais',up:'rd'},xdist:{tab:'plano',t:'Distribuir receita anual',up:'extras'},ia:{tab:'plano',t:'Despesas anuais',up:'rd'},
@@ -1169,7 +1169,14 @@ class Component extends DCLogic {
    showFalta:(onb&&S.step===2)||is('padrao'),
    month:ml(M),virL:'vira dia '+S.vir,today:'hoje '+ddmm(S.today),
    nav,row,hasRow:row.length>0,title:P.t,hasUp:!!P.up,upL:P.up?'‹ '+PG[P.up].t:'',goUp:()=>set({pg:P.up}),isTop:!P.up,
-   tLancar:is('lancar'),tPadrao:is('padrao'),tSaldo:is('saldo'),tConfig:is('config'),tAdmin:is('admin'),pRat:is('rat'),
+   tLancar:is('lancar'),tPadrao:is('padrao'),tSaldo:is('saldo'),tConfig:is('config'),tAdmin:is('admin'),pRat:is('rat'),pHist:is('hist'),goHist:()=>set({pg:'hist'}),...(()=>{if(!is('hist'))return {hist:[],histNone:false};
+    // lançamentos feitos no app (têm hora): compras e estornos dos últimos 60 dias, do mais recente ao mais antigo
+    const lim=addDays(S.today,-60),pad=n=>String(n).padStart(2,'0'),hm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
+    const P=S.parcs,L=S.led.filter(e=>e.ts>0&&(e.t==='buy'||e.t==='est')&&e.dt>=lim&&!e.aj).sort((a,b)=>b.ts-a.ts);
+    const hist=L.map(e=>{const pp=e.parc?P.find(x=>x.id===e.parc):null,est=e.t==='est',f=e.f||e.card;
+     return {d:pp?pp.d:e.d,c:cn(e.c),v:(est?'+ ':'')+brl(pp?pp.v:e.v),vc:est?'#22c55e':'',parc:pp?pp.n+'x de '+brl(Math.floor(pp.v/pp.n)):'',hasParc:!!pp,est,
+      dt:ddmm(e.dt)+'/'+e.dt.slice(2,4),hr:hm(e.ts),f:f?pn(f):'—',fc:f?pc(f):'#8696aa'}});
+    return {hist,histNone:!hist.length}})(),
    pHome:is('plano'),pRd:is('rd'),pExtras:is('extras'),pX:is('xdist'),pParc:is('parc'),pProg:is('prog'),
    pCred:is('cred'),pRes:is('reserva'),pFut:is('futuro'),pGp:is('gp'),pProj:is('proj'),pIa:is('ia'),pGraf:is('graf'),pInf:is('inflacao'),inf,
    groups,allD:kk(sumBy(S.cats,c=>DL[c.id].D)),allR:kk(sumBy(S.cats,c=>DA[c.id].R)),allP:kk(sumBy(S.cats,c=>c.v)),

@@ -527,4 +527,10 @@ let c=mk();
  const marc=Object.keys(c.state.rebV||{});ok('45c. Proporcional (marcadas) no disponível usa só as marcadas',marc.every(k=>sel[k]),marc.join(','));
  w.rebTot();w=c.renderVals();w.rebGo();const A2=alertSt(c.state);
  ok('45d. Reduzido o disponível, o orçamento do mês volta a zero; não conta como gasto nem mexe nas receitas',A2.hj>=0&&recebidoMes(c.state,L0)===rec0&&!c.renderVals().showReb,B(A2.hj))}
+// 46. Histórico de lançamentos (Lançar): últimos 60 dias, com hora e forma de pagamento
+{const c=mk();c.state.rec=false;const S=c.state,ts=new Date(2026,11,17,14,5).getTime();
+ c.up(s=>{s.led.push({id:'h1',t:'buy',dt:s.today,c:s.cats[0].id,v:12345,d:'Padaria',f:s.pays[0].id,ts});s.led.push({id:'h2',t:'buy',dt:addDays(s.today,-61),c:s.cats[0].id,v:999,d:'Antiga',f:s.pays[0].id,ts:ts-1});s.led.push({id:'h3',t:'est',dt:s.today,c:s.cats[0].id,v:500,d:'Devolução',f:s.pays[0].id,ts:ts+1})});
+ c.setState({pg:'hist',modal:null});const w=c.renderVals(),h=w.hist;
+ ok('46a. Mostra valor, data, hora e forma de pagamento, do mais recente ao mais antigo',h.length>=2&&h[0].d==='Devolução'&&h[0].est&&h[1].d==='Padaria'&&h[1].v===B(12345)&&h[1].hr==='14:05'&&h[1].dt===ddmm(S.today)+'/'+S.today.slice(2,4)&&h[1].f===S.pays[0].n,h[1].dt+' '+h[1].hr+' '+h[1].f);
+ ok('46b. Compras com mais de 60 dias e gastos automáticos (sem hora) não aparecem',!h.some(x=>x.d==='Antiga')&&h.every(x=>x.hr),h.length+' itens')}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;
