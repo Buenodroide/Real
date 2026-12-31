@@ -77,9 +77,22 @@ class RealApp extends core.Component {
 
   // ---------------------------------------------------------- MOM: o link de verdade (só o administrador)
   // O envio, o link aberto ou fechado e as respostas ficam na tabela mom do banco (só da própria família).
+  // categorias do envio com o disponível e a reserva de agora
+  momCats(S) {
+    const R = S.rat || {}, nome = (c) => ((S.cats || []).find((x) => x.id === c) || {}).n || '';
+    const cats = (R.prin || []).map((id) => ({ id, n: nome(id), g: 'p' })).concat((R.out || []).map((id) => ({ id, n: nome(id), g: 'o' })));
+    // os mesmos números do Plano $ (disponível e reserva)
+    const DA = core.der(S);
+    return { cats, saldo: (c) => (DA[c] ? { D: DA[c].D, R: DA[c].R } : null) };
+  }
+  // assinatura dos saldos mostrados no link (para mantê-los em dia enquanto ninguém respondeu)
+  momSal(cats) { return JSON.stringify(cats.map((c) => [c.id, Math.round(c.D == null ? -1 : c.D), Math.round(c.R || 0)])); }
+
   momSig(S) {
     const R = S.rat || {}, L = R.lote;
-    return { lote: L ? JSON.stringify([L.id, L.its.length, R.prin || [], R.out || []]) : '', open: !!R.open, st: L ? L.st : null };
+    let sal = '';
+    if (L && L.st === 'aguardando') { const { cats, saldo } = this.momCats(S); sal = this.momSal(montarLote(L, cats, saldo).cats); }
+    return { lote: L ? JSON.stringify([L.id, L.its.length, R.prin || [], R.out || []]) : '', open: !!R.open, st: L ? L.st : null, sal };
   }
 
   async momCarregar() {
@@ -89,7 +102,13 @@ class RealApp extends core.Component {
       this._mom = r;
       if (this.state.momTok !== r.token) this.setState({ momTok: r.token });
       this.momResp(r);
-      if (!this._momSig) this._momSig = this.momSig(this.state);
+      if (!this._momSig) {
+        // o link guarda os saldos do momento do envio: se mudaram (ou faltam), atualiza
+        const sig = this.momSig(this.state), L = (this.state.rat || {}).lote;
+        const guardado = r.lote && L && r.lote.id === L.id && Array.isArray(r.lote.cats) ? this.momSal(r.lote.cats) : sig.sal;
+        this._momSig = Object.assign({}, sig, { sal: guardado });
+        this.momGravar();
+      }
     } catch { /* sem conexão: tenta de novo na próxima conferência */ }
   }
 
@@ -107,20 +126,18 @@ class RealApp extends core.Component {
   async momGravar() {
     if (!this.props.adminOk || !this._momSig) return;
     const S = this.state, sig = this.momSig(S), antes = this._momSig;
-    if (sig.lote === antes.lote && sig.open === antes.open) return;
+    if (sig.lote === antes.lote && sig.open === antes.open && sig.sal === antes.sal) return;
     this._momSig = sig;
     const R = S.rat || {}, L = R.lote;
     let lote = null;
-    if (L && sig.lote !== antes.lote && L.st === 'aguardando') {
+    if (L && (sig.lote !== antes.lote || sig.sal !== antes.sal) && L.st === 'aguardando') {
       // se a pessoa já respondeu este envio, não apaga as respostas: elas entram e o resto fica para depois
       try {
         const r = (await rpc(sb, 'mom_admin_get'))[0];
-        if (r && r.lote_id === L.id && r.resp) { this.momResp(r); this.toast('A pessoa já tinha respondido: os gastos novos ficam para o próximo envio.'); return; }
+        if (r && r.lote_id === L.id && r.resp) { this.momResp(r); if (sig.lote !== antes.lote) this.toast('A pessoa já tinha respondido: os gastos novos ficam para o próximo envio.'); return; }
       } catch { /* segue: o envio abaixo avisa se não houver conexão */ }
-      const nome = (c) => ((S.cats || []).find((x) => x.id === c) || {}).n || '';
-      const cats = (R.prin || []).map((id) => ({ id, n: nome(id), g: 'p' })).concat((R.out || []).map((id) => ({ id, n: nome(id), g: 'o' })));
-      const DA = core.der(S), DL = core.dLivre(S, DA);
-      lote = montarLote(L, cats, (c) => (DA[c] ? { D: DL[c].D, R: DA[c].R } : null));
+      const { cats, saldo } = this.momCats(S);
+      lote = montarLote(L, cats, saldo);
     }
     try { await rpc(sb, 'mom_admin_set', { p_lote: lote, p_aberto: sig.open }); } catch (e) { this._momSig = antes; this.toast('MOM: ' + traduz(e)); }
   }
