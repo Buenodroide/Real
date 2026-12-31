@@ -168,7 +168,21 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
   </div>
   <div class="sc"><div class="wrap">
    <sc-if value="{{hasUp}}" hint-placeholder-val="{{ false }}"><button style="color: #3ee0d0; font-size: 13px; min-height: 32px" onClick="{{goUp}}">{{upL}}</button></sc-if>
-   <h2 class="br" style="font-size: 20px; margin: 2px 0 8px; padding-right: 150px">{{title}}</h2>
+   <div style="display: flex; align-items: center; gap: 6px; margin: 2px 0 8px; padding-right: 150px"><h2 class="br" style="font-size: 20px; margin: 0">{{title}}</h2>
+    <sc-if value="{{tLancar}}" hint-placeholder-val="{{ false }}"><button class="ib" aria-label="Histórico de lançamentos" title="Histórico de lançamentos" style="color: #6b7a8e" onClick="{{goHist}}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7.5V12l3 2"/></svg></button></sc-if></div>
+
+   <!-- HISTÓRICO DE LANÇAMENTOS -->
+   <sc-if value="{{pHist}}" hint-placeholder-val="{{ false }}">
+    <p class="mut" style="margin: 0 0 8px">Compras e estornos lançados nos últimos 60 dias, do mais recente ao mais antigo. A hora é a do lançamento.</p>
+    <sc-for list="{{hist}}" as="h" hint-placeholder-count="5">
+     <div class="card" style="padding: 10px 12px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><b class="el" style="flex: 1">{{h.d}}</b><b class="num br" style="font-size: 16px; color: {{h.vc}}">{{h.v}}</b></div>
+      <div class="mut" style="font-size: 12.5px; margin-top: 2px">{{h.c}}<sc-if value="{{h.hasParc}}" hint-placeholder-val="{{ false }}"> · {{h.parc}}</sc-if><sc-if value="{{h.est}}" hint-placeholder-val="{{ false }}"> · estorno</sc-if></div>
+      <div style="font-size: 12.5px; margin-top: 2px; color: #b8c3d1">{{h.dt}} · {{h.hr}} · <span style="color: {{h.fc}}">{{h.f}}</span></div>
+     </div>
+    </sc-for>
+    <sc-if value="{{histNone}}" hint-placeholder-val="{{ false }}"><p class="mut">Nenhum lançamento nos últimos 60 dias.</p></sc-if>
+   </sc-if>
 
    <!-- PLANO $ -->
    <sc-if value="{{pHome}}" hint-placeholder-val="{{ true }}">
