@@ -169,6 +169,8 @@ try {
       const r = await q1("select (lote -> 'cats' -> 0 ->> 'D')::int d from public.mom where family_id = $1", [fa]);
       return r && r.d > 0;
     }, 'disponível do Plano $ gravado no link');
+    await pa.getByRole('button', { name: 'Admin' }).first().click();
+    await pa.getByText('Liberar nova família').waitFor();
   }
 
   passo('admin convida um titular');
