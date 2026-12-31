@@ -148,6 +148,31 @@ try {
   await pa.getByRole('button', { name: 'Admin' }).first().click();
   await pa.getByText('Liberar nova família').waitFor();
 
+  passo('MOM: o link mostra o disponível e a reserva do Plano $ e se atualiza ao abrir o app');
+  {
+    // envio que está aguardando, gravado com saldos antigos (sem o disponível), como os envios de antes da correção
+    const doc = (await q1('select doc from public.family_state where family_id = $1', [fa])).doc;
+    const c0 = doc.cats[0];
+    const rat = { prin: [c0.id], out: [], open: true, lote: { id: 'Le2e', st: 'aguardando', its: [{ id: 'i1', dm: '28/12', d: 'TESTE', v: 1000 }] } };
+    await db.query("update public.family_state set doc = jsonb_set(doc, '{rat}', $2::jsonb) where family_id = $1", [fa, JSON.stringify(rat)]);
+    const velho = { id: 'Le2e', its: rat.lote.its, cats: [{ id: c0.id, n: c0.n, g: 'p', R: 0 }] };
+    await db.query('insert into public.mom (family_id, lote, aberto) values ($1, $2, true) on conflict (family_id) do update set lote = excluded.lote, aberto = true, resp = null', [fa, JSON.stringify(velho)]);
+    await pa.reload();
+    await pa.getByRole('button', { name: 'Admin' }).or(pa.getByLabel('Código')).first().waitFor();
+    if (await pa.getByLabel('Código').count()) {
+      await proximaJanela();
+      await pa.getByLabel('Código').fill(totp(segredo));
+      await pa.getByRole('button', { name: 'Confirmar' }).click();
+      await pa.getByRole('button', { name: 'Admin' }).first().waitFor();
+    }
+    await esperarBanco(async () => {
+      const r = await q1("select (lote -> 'cats' -> 0 ->> 'D')::int d from public.mom where family_id = $1", [fa]);
+      return r && r.d > 0;
+    }, 'disponível do Plano $ gravado no link');
+    await pa.getByRole('button', { name: 'Admin' }).first().click();
+    await pa.getByText('Liberar nova família').waitFor();
+  }
+
   passo('admin convida um titular');
   await pa.getByLabel('E-mail do titular').fill('titular1@exemplo.com');
   await pa.getByRole('button', { name: 'Enviar convite' }).click();
