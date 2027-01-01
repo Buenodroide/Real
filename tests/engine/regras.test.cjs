@@ -553,4 +553,7 @@ let c=mk();
  c.setState({pg:'extras',modal:null});let w=c.renderVals(),x=w.extras.find(q=>q.n===X.n);x.early.go();w=c.renderVals();w.recSim();const S1=c.state,D1=der(S1);
  const cs=Object.keys(X.dest).filter(k=>X.dest[k]>0);
  ok('48f. Receita anual recebida antes: o saldo sobe hoje, e a distribuição para o disponível fica para o mês previsto',cover(S1).saldo===sal0+X.v&&recebidoMes(S1,M)===rm0&&cs.every(k=>catBy(S1,k).auto||D1[k].D===D0[k].D),X.n)}
+{const c=mk();c.state.rec=false;c.setState({pg:'rd',modal:null});let w=c.renderVals();const f=w.fontes.find(x=>/aguardando/.test(x.st));
+ ok('48g. Receita com data já passada e aguardando confirmação também tem “Já recebi”',!!f&&f.early.has,f?f.n+' · '+f.early.t:'sem receita aguardando');
+ if(f){f.early.go();w=c.renderVals();w.recSim();ok('48h. Confirmada pelo botão, deixa de aguardar',!/aguardando/.test(c.renderVals().fontes.find(x=>x.n===f.n).st),'ok')}}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;

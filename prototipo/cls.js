@@ -361,14 +361,14 @@ class Component extends DCLogic {
   const fontes=S.fontes.filter(f=>f.act!==false).map(f=>{const key='f:'+f.id+':'+M,r=S.led.find(e=>e.id==='rec:'+key),dt=occ(S,M,f.dia);
    const st=r?'recebido '+brl(r.v):S.skip[key]?'não vai receber neste mês':S.snz[key]?'adiado para '+ddmm(S.snz[key]):(dt<S.since&&M===f.L0)?'antes do início':dt>S.today?'previsto para '+ddmm(dt):'aguardando confirmação';
    const adi=S.led.find(e=>e.id==='rec:f:'+f.id+':'+(M+1));
-   const nx=recNext(S,'f',f.id),early=nx&&nx.exp>S.today?{has:true,t:'Já recebi a de '+ddmm(nx.dt),go:()=>set({recEarly:{k:'f',id:f.id},recMode:'q'})}:{has:false,t:'',go:()=>{}};
+   const nx=recNext(S,'f',f.id),early=nx?{has:true,t:'Já recebi a de '+ddmm(nx.dt),go:()=>set({recEarly:{k:'f',id:f.id},recMode:'q'})}:{has:false,t:'',go:()=>{}};
    return {early,n:f.n,v:brl(f.v),meta:'dia '+f.dia+' · → '+bn(f.b)+(f.ask?'':' · entra sozinha')+(adi?' · '+ml(M+1)+' já recebida ('+brl(adi.v)+')':''),st,stc:r?'#22c55e':S.skip[key]?'#8696aa':'#f5b942',on:f.ask?'on':'',
    tog:()=>this.up(s=>{const x=s.fontes.find(q=>q.id===f.id);x.ask=!x.ask}),edit:()=>this.editFonte(f),del:()=>this.del('fontes',f.id,'a receita “'+f.n+'”')}});
   const Y=+S.today.slice(0,4);
   // em ordem da próxima data (as já recebidas ou puladas este ano vão para o ano seguinte)
   const exKey=e=>((has(S,'rec:e:'+e.id+':'+Y)||S.skip['e:'+e.id+':'+Y]||Y+'-'+e.md<S.today)?Y+1:Y)+'-'+e.md;
   const extras=S.extras.slice().sort((a,b)=>exKey(a)<exKey(b)?-1:exKey(a)>exKey(b)?1:0).map(e=>{const dist=xDest(e),falta=e.v-dist,y=has(S,'rec:e:'+e.id+':'+Y)?Y:(Y+'-'+e.md<S.today?Y+1:Y),k='e:'+e.id+':'+Y,rec=S.led.find(x=>x.id==='rec:'+k);
-   const nx=recNext(S,'e',e.id),early=nx&&nx.exp>S.today?{has:true,t:'Já recebi a de '+ddmm(nx.dt)+'/'+nx.dt.slice(2,4),go:()=>set({recEarly:{k:'e',id:e.id},recMode:'q'})}:{has:false,t:'',go:()=>{}};
+   const nx=recNext(S,'e',e.id),early=nx?{has:true,t:'Já recebi a de '+ddmm(nx.dt)+'/'+nx.dt.slice(2,4),go:()=>set({recEarly:{k:'e',id:e.id},recMode:'q'})}:{has:false,t:'',go:()=>{}};
    return {early,n:e.n,v:brl(e.v),meta:'todo ano em '+e.md.slice(3)+'/'+e.md.slice(0,2)+' · próxima '+ddmm(y+'-'+e.md)+'/'+String(y).slice(2)+' · → '+bn(e.b),dist:'distribuído '+brl(dist)+' de '+brl(e.v)+(falta>0?' · falta '+brl(falta):''),dc:falta>0?'#f5b942':'#3ee0d0',vc:falta>0?'#f5b942':'',st:rec?'recebido '+brl(rec.v):S.skip[k]?'não recebido este ano':'previsto',stc:rec?'#22c55e':'#8696aa',
    open:()=>{const xd={};Object.keys(e.dest).forEach(c=>{if(e.dest[c])xd[c]=cStr(e.dest[c])});set({pg:'xdist',xid:e.id,xd})},edit:()=>this.editExtra(e),del:()=>this.del('extras',e.id,'a receita anual “'+e.n+'”')}});
   const X=S.extras.find(e=>e.id===S.xid),xSum=sumBy(Object.keys(S.xd||{}),k=>toC(S.xd[k])),xRest=X?X.v-xSum:0;
