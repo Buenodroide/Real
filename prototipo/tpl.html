@@ -236,6 +236,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
        <button class="ib" aria-label="Editar receita" onClick="{{f.edit}}">PENCIL</button>
        <button class="ib" aria-label="Excluir receita" onClick="{{f.del}}">XICON</button>
       </div>
+      <sc-if value="{{f.early.has}}" hint-placeholder-val="{{ false }}"><button style="display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12.5px; color: #3ee0d0; min-height: 30px" onClick="{{f.early.go}}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 10"/></svg>{{f.early.t}}</button></sc-if>
       <button style="display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: #b8c3d1; min-height: 32px" onClick="{{f.tog}}"><span class="dot {{f.on}}"></span>Pedir confirmação de recebimento todo mês</button>
      </div>
     </sc-for>
@@ -252,6 +253,7 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
       <button class="ib" aria-label="Editar receita anual" onClick="{{e.edit}}">PENCIL</button>
       <button class="ib" aria-label="Excluir receita anual" onClick="{{e.del}}">XICON</button>
      </div>
+     <sc-if value="{{e.early.has}}" hint-placeholder-val="{{ false }}"><div style="margin: -4px 0 6px 14px"><sc-if value="{{e.early.has}}" hint-placeholder-val="{{ false }}"><button style="display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #3ee0d0; min-height: 30px" onClick="{{e.early.go}}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 10"/></svg>{{e.early.t}}</button></sc-if></div></sc-if>
     </sc-for>
     <button class="b2" style="width: 100%; margin-top: 12px; color: #3ee0d0" onClick="{{newExtra}}">+ Nova receita anual</button>
    </sc-if>
@@ -906,9 +908,9 @@ body{margin:0;background:#000}*{box-sizing:border-box;min-width:0;-webkit-tap-hi
   <div class="mut">{{rec.kind}} · {{rec.when}}</div>
   <sc-if value="{{recQ}}" hint-placeholder-val="{{ true }}">
    <p class="cq" style="margin: 8px 0 0">Você recebeu <b>{{rec.v}}</b> de <b>{{rec.n}}</b>?</p><sc-if value="{{rec.hasDest}}" hint-placeholder-val="{{ false }}"><p class="mut" style="margin: 6px 0 0">{{rec.dest}}</p></sc-if>
-   <div class="yn"><button class="y" onClick="{{recSim}}">Sim</button><button class="n" onClick="{{recNaoB}}">Não</button></div>
+   <div class="yn"><button class="y" onClick="{{recSim}}">Sim</button><sc-if value="{{rec.early}}" hint-placeholder-val="{{ false }}"><button class="b2" style="flex: 1; height: auto" onClick="{{recNaoB}}">Cancelar</button></sc-if><sc-if value="{{recNotEarly}}" hint-placeholder-val="{{ true }}"><button class="n" onClick="{{recNaoB}}">Não</button></sc-if></div>
    <button class="b2" style="width: 100%; margin-top: 8px" onClick="{{recValB}}">Recebi um valor diferente</button>
-   <sc-if value="{{rec.isF}}" hint-placeholder-val="{{ true }}">
+   <sc-if value="{{recAskNo}}" hint-placeholder-val="{{ true }}">
     <button style="display: flex; align-items: center; gap: 9px; margin-top: 14px; font-size: 13px; text-align: left" onClick="{{togRecNo}}"><span class="dot {{recNoOn}}"></span>Não mostrar esta pergunta novamente</button>
     <p style="font-size: 11.5px; color: #5f6d80; margin: 4px 0 0 29px">Dá para reativar a confirmação mensal em Plano $ › Receitas &amp; Despesas, na bolinha ao lado de cada receita.</p>
    </sc-if>

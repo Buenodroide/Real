@@ -539,4 +539,18 @@ let c=mk();
  ok('47b. A projeção do mês atual é a mesma da previsão; nos seguintes, os gastos crescem pelo ritmo do perfil de consumo',P[0].v===pv[0].saldo&&RT.r>0&&RT.r<0.2&&P[12].v<pv[12].saldo,(RT.r*100).toFixed(2)+'% a.a.');
  c.up(s=>{s.led.push({id:'p47',t:'adj',dt:addDays(s.today,-40),b:s.banks[0].id,v:10000,d:'teste'})});
  const H2=patHist(c.state);ok('47c. O histórico começa no primeiro registro de saldo e cada mês usa só os lançamentos até o fim dele',H2.length>=2&&H2[0].v===patAt(c.state,H2[0].dt),H2.length+' meses')}
+// 48. Recebimento antecipado (Receitas & Despesas)
+{const c=mk();c.state.rec=false;coverAll(c);c.up(s=>{s.fontes.push({id:'fa48',n:'Aluguel teste',v:100000,dia:24,b:s.banks[0].id,ask:true,L0:M0(s)-1})});
+ const S0=c.state,M=M0(S0),sal0=cover(S0).saldo,rm0=recebidoMes(S0,M),pv0=previsao(S0,der(S0));c.setState({pg:'rd',modal:null});
+ let w=c.renderVals(),f=w.fontes.find(x=>x.n==='Aluguel teste');
+ ok('48a. Receita ainda não prevista para hoje mostra “Já recebi”',f&&f.early.has&&/24\/12/.test(f.early.t),f&&f.early.t);
+ f.early.go();w=c.renderVals();ok('48b. O botão abre o pop-up de confirmação daquela receita, com Cancelar no lugar de Não',w.showRec&&w.rec.n==='Aluguel teste'&&w.rec.early,w.rec.when);
+ w.recSim();const S1=c.state;ok('48c. Confirmada antes: entra no saldo e no mês atual; o pop-up do dia 24 não aparece mais',cover(S1).saldo===sal0+100000&&recebidoMes(S1,M)===rm0+100000&&!pendAsk(Object.assign({},S1,{today:occ(S1,M,24)})).some(o=>o.x.id==='fa48'),B(cover(S1).saldo));
+ w=c.renderVals();f=w.fontes.find(x=>x.n==='Aluguel teste');f.early.go();w=c.renderVals();w.recSim();const S2=c.state,e=S2.led.find(x=>x.id==='rec:f:fa48:'+(M+1));
+ ok('48d. A do mês seguinte, recebida antes da virada, entra no saldo hoje mas conta no orçamento do mês previsto',e&&e.m===M+1&&recebidoMes(S2,M)===rm0+100000&&recebidoMes(S2,M+1)>=100000&&cover(S2).saldo===sal0+200000,e&&e.m);
+ const pv2=previsao(S2,der(S2));ok('48e. A previsão do mês seguinte não conta essa receita de novo (o fim do mês seguinte fica igual; o dinheiro só chegou antes)',pv2[1].ent===pv0[1].ent-100000&&pv2[1].saldo===pv0[1].saldo&&pv2[0].saldo===pv0[0].saldo+100000,B(pv2[1].ent)+' / '+B(pv0[1].ent))}
+{const c=mk();c.state.rec=false;coverAll(c);const S0=c.state,M=M0(S0),X=S0.extras.find(e=>xDest(e)>0&&mOf(S0,recNext(S0,'e',e.id).dt)>M),D0=der(S0),rm0=recebidoMes(S0,M),sal0=cover(S0).saldo;
+ c.setState({pg:'extras',modal:null});let w=c.renderVals(),x=w.extras.find(q=>q.n===X.n);x.early.go();w=c.renderVals();w.recSim();const S1=c.state,D1=der(S1);
+ const cs=Object.keys(X.dest).filter(k=>X.dest[k]>0);
+ ok('48f. Receita anual recebida antes: o saldo sobe hoje, e a distribuição para o disponível fica para o mês previsto',cover(S1).saldo===sal0+X.v&&recebidoMes(S1,M)===rm0&&cs.every(k=>catBy(S1,k).auto||D1[k].D===D0[k].D),X.n)}
 console.log(out.join('\n'));console.log('\nFALHAS:',fails);process.exitCode=fails?1:0;
