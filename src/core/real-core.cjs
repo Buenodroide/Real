@@ -60,7 +60,7 @@ function der(S,L){if(L==null)L=M0(S);const o={};S.cats.forEach(c=>{o[c.id]={P:c.
  S.led.forEach(e=>{const x=o[e.c];
   if(e.t==='buy'&&x){if(e.fromR)x.Rb-=e.v;else if(mOf(S,e.dt)===L)x.sp+=e.v}
   else if(e.t==='est'&&x){if(e.toR)x.Rb+=e.v;else if(mOf(S,e.dt)===L)x.sp-=e.v}
-  else if(e.t==='xr'&&x){if(e.toD){if(mOf(S,e.dt)===L)x.sp-=e.v}else x.Rb+=e.v}
+  else if(e.t==='xr'&&x){if(e.toD){if(recM(S,e)===L)x.sp-=e.v}else x.Rb+=e.v}
   else if((e.t==='rini'||e.t==='vir')&&x)x.Rb+=e.v;
   else if(e.t==='tr'){if(o[e.to])o[e.to].Rb+=e.v;if(o[e.from])o[e.from].Rb-=e.v}});
  for(const id in o){const x=o[id],r=x.P-x.sp;x.D=Math.max(0,r);x.R=x.Rb+Math.min(0,r)}return o}
@@ -95,6 +95,14 @@ function incOcc(S){const out=[],M=M0(S);
    if(has(S,'rec:'+key)||S.skip[key])continue;if(dt<S.since&&!S.snz[key])continue;const exp=S.snz[key]||dt;if(mOf(S,exp)>M)continue;
    out.push({key,k:'e',x:e,Y,L:mOf(S,dt),dt,exp,v:e.v,net:e.v-xDest(e),ask:true})}});
  return out}
+// próxima ocorrência ainda não recebida de uma receita (mensal: até o mês seguinte; anual: até o ano seguinte), para confirmar antes da data
+function recNext(S,k,id){const M=M0(S);
+ if(k==='f'){const f=S.fontes.find(x=>x.id===id);if(!f||f.act===false)return null;for(let L=f.L0;L<=M+1;L++){const key='f:'+f.id+':'+L,dt=occ(S,L,f.dia);
+   if(has(S,'rec:'+key)||S.skip[key])continue;if(dt<S.since&&!S.snz[key])continue;const exp=S.snz[key]||dt;return {key,k:'f',x:f,L,dt,exp,v:f.v,net:f.v,ask:true}}return null}
+ const e=S.extras.find(x=>x.id===id);if(!e)return null;for(let Y=e.y0;Y<=Math.floor(M/12)+1;Y++){const dt=Y+'-'+e.md,key='e:'+e.id+':'+Y;
+   if(has(S,'rec:'+key)||S.skip[key])continue;if(dt<S.since&&!S.snz[key])continue;const exp=S.snz[key]||dt;return {key,k:'e',x:e,Y,L:mOf(S,dt),dt,exp,v:e.v,net:e.v-xDest(e),ask:true}}return null}
+// mês do orçamento de um recebimento: o previsto, quando entrou antes da virada (campo m)
+const recM=(S,e)=>e.m!=null?e.m:mOf(S,e.dt);
 // lembretes mensais de pagamento: um por categoria com lembrete ligado, no mês do Real (a partir do dia em que foi ligado)
 const lembDue=S=>{const M=M0(S);return S.cats.filter(c=>c.lemb&&c.lemb.on).map(c=>({c,L:M,dt:occ(S,M,c.lemb.dia)}))
  .filter(o=>{const k=o.c.id+':'+M,sn=S.lsn&&S.lsn[k];return o.dt<=S.today&&o.dt>=(o.c.lemb.desde||'')&&!(S.lpg&&S.lpg[k])&&!(sn&&(sn==='ok'||sn>S.today))})
@@ -164,7 +172,8 @@ function previsao(S,DA,extra,N){N=N||18;const PO=planOcc(S),M=M0(S),CV=cover(S,D
   PO.forEach(o=>{if(o.x.c===c)add(planIn(o,m),isC(o.x.f))});return {card,cash}};
  let prevCard=0;
  for(let m=M;m<M+N;m++){let ent,cus=0,acc=0,card=0;
-  ent=m===M?sumBy(aguard(S),o=>o.v):sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+xincAt(S,m);
+  // receitas de meses futuros já recebidas antes (estão no saldo): saem da previsão daquele mês
+  ent=m===M?sumBy(aguard(S),o=>o.v):sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+xincAt(S,m)-sumBy(S.led.filter(e=>e.t==='rec'&&e.m===m&&e.pv),e=>e.pv);
   S.cats.forEach(c=>{const sp=split(c.id,m),o=sp.card+sp.cash,P=m===M?DA[c.id].D:c.vn;card+=sp.card;cus+=sp.cash+(c.auto?0:Math.max(0,P-o))});
   card+=estBFut(S,m);cus+=m===M?CV.Fa:m===M+1?CV.Fp+prevCard:prevCard;prevCard=card;
   let accP=0;S.cats.forEach(c=>{const v=proj(S,DA,c,m,0,extra,PO);acc+=v;accP+=Math.max(0,v)});if(S.resMode==='pool')accP=Math.max(0,acc);saldo+=ent-cus;
@@ -218,7 +227,7 @@ const renda=S=>sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+Math.round(sumBy(
 // reserva; sem, entra no disponível do mês (o que sobrar vai para a reserva na virada).
 const numPct=s=>{const x=+String(s==null?'':s).trim().replace('%','').replace(',','.');return isFinite(x)?Math.round(x*100)/100:NaN};
 const pctTxt=p=>String(p).replace('.',',')+'%';
-const recebidoMes=(S,L)=>sumBy(S.led.filter(e=>e.t==='rec'&&mOf(S,e.dt)===L),e=>e.v)-sumBy(S.led.filter(e=>e.t==='xr'&&!e.cut&&mOf(S,e.dt)===L),e=>e.v);
+const recebidoMes=(S,L)=>sumBy(S.led.filter(e=>e.t==='rec'&&recM(S,e)===L),e=>e.v)-sumBy(S.led.filter(e=>e.t==='xr'&&!e.cut&&recM(S,e)===L),e=>e.v);
 const esperadoMes=(S,L)=>sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+sumBy(S.extras,e=>{const Y=Math.floor(L/12);return [Y-1,Y,Y+1].some(y=>y>=e.y0&&mOf(S,y+'-'+e.md)===L)?e.v-xDest(e):0});
 const pctDe=(c,base)=>Math.round(base*c.pct/100);
 function aplicaPct(S){const M=M0(S),esp=esperadoMes(S,M),rec=recebidoMes(S,M);S.cats.forEach(c=>{if(!(c.pct>0))return;c.vn=pctDe(c,esp);if(M>=(c.pctL0||0))c.v=pctDe(c,rec)})}
@@ -651,24 +660,27 @@ class Component extends DCLogic {
    if(!b.g){s.top=s.top.filter(k=>k!==from);s.top.splice(s.top.indexOf(to),0,from)}else if(!was)s.top=s.top.filter(k=>k!==from)}
   else if(s.top.indexOf(from)>=0&&s.top.indexOf(to)>=0){s.top.splice(s.top.indexOf(from),1);s.top.splice(s.top.indexOf(to),0,from)}})}
  // ----- recebimentos -----
- recAns(kind){const S=this.state,p=pendAsk(S)[0];if(!p)return;const no=S.recNo;
+ recOcc(S){return S.recEarly?recNext(S,S.recEarly.k,S.recEarly.id):pendAsk(S)[0]}
+ recAns(kind){const S=this.state,p=this.recOcc(S);if(!p)return;const no=S.recEarly?false:S.recNo;
+  if(S.recEarly&&(kind==='nao'||kind==='skip'))return this.setState({recEarly:null,recMode:'q'});
   if(kind==='nao'&&S.recMode!=='nao')return this.setState({recMode:'nao',recDate:addDays(S.today,3)});
   if(kind==='val'&&S.recMode!=='val')return this.setState({recMode:'val',recCents:p.v});
   if(kind==='nao'&&!(S.recDate>S.today))return this.toast('Escolha uma data depois de hoje.');
   const v=kind==='val'?S.recCents:p.v;
   if(p.k==='e'&&(kind==='sim'||kind==='val')&&v<xDest(p.x)){const keys=Object.keys(p.x.dest).filter(c=>p.x.dest[c]>0&&catBy(S,c)),sh=shareC(v,keys.map(c=>p.x.dest[c])),vals={};keys.forEach((c,i)=>vals[c]=cStr(sh[i]));
    return this.setState({modal:'redist',redist:{key:p.key,v,def:S.recDef,vals}})}
-  this.up(s=>{this.applyRec(s,p,kind,v,null,no)});
+  this.up(s=>{this.applyRec(s,p,kind,v,null,no);s.recEarly=null});
   this.toast(kind==='nao'?'Vou perguntar de novo em '+ddmm(S.recDate)+'.':kind==='skip'?'Registrado: esta receita não entra neste mês.':'Recebimento registrado.')}
- applyRec(s,p,kind,v,dest,no){const ts=Date.now();
-  if(kind==='sim'||kind==='val'){put(s,{id:'rec:'+p.key,t:'rec',dt:s.today,b:p.x.b,v,d:p.x.n,ts});
-   if(p.k==='e'){const ds=dest||p.x.dest;Object.keys(ds).forEach(c=>{if(ds[c]>0&&catBy(s,c))put(s,{id:'xr:'+p.key+':'+c,t:'xr',dt:s.today,c,v:ds[c],toD:catBy(s,c).auto?undefined:1,d:'Receita anual · '+p.x.n})})}
+ applyRec(s,p,kind,v,dest,no){const ts=Date.now(),pm=p.dt?mOf(s,p.dt):M0(s),ad=pm>M0(s)?{m:pm}:{};
+  // recebida antes da virada: o dinheiro entra hoje no saldo, mas conta no orçamento do mês previsto (m); pv = valor que estava previsto
+  if(kind==='sim'||kind==='val'){put(s,Object.assign({id:'rec:'+p.key,t:'rec',dt:s.today,b:p.x.b,v,d:p.x.n,ts},ad.m!=null?{m:pm,pv:p.x.v}:{}));
+   if(p.k==='e'){const ds=dest||p.x.dest;Object.keys(ds).forEach(c=>{if(ds[c]>0&&catBy(s,c))put(s,Object.assign({id:'xr:'+p.key+':'+c,t:'xr',dt:s.today,c,v:ds[c],toD:catBy(s,c).auto?undefined:1,d:'Receita anual · '+p.x.n},ad))})}
    if(kind==='val'&&s.recDef){const o=(p.k==='f'?s.fontes:s.extras).find(x=>x.id===p.x.id);o.v=v}}
   if(kind==='nao')s.snz[p.key]=s.recDate;
   if(kind==='skip')s.skip[p.key]=true;
   if(no&&p.k==='f')s.fontes.find(x=>x.id===p.x.id).ask=false;
   s.recMode='q';s.recNo=false;s.recDef=false;s.modal=null;s.redist=null}
- redistOk(){const S=this.state,R=S.redist,p=incOcc(S).find(o=>o.key===R.key);if(!p)return;const dest={};Object.keys(R.vals).forEach(c=>dest[c]=toC(R.vals[c]));
+ redistOk(){const S=this.state,R=S.redist,p=incOcc(S).find(o=>o.key===R.key)||(S.recEarly&&(this.recOcc(S)||{}).key===R.key?this.recOcc(S):null);if(!p)return;const dest={};Object.keys(R.vals).forEach(c=>dest[c]=toC(R.vals[c]));
   if(sumBy(Object.keys(dest),c=>dest[c])>R.v)return this.toast('A soma passa do valor recebido.');
   this.up(s=>{s.recDef=R.def;this.applyRec(s,p,'val',R.v,dest,false)});this.toast('Recebimento registrado com a nova distribuição.')}
  // ----- lançar -----
@@ -814,13 +826,16 @@ class Component extends DCLogic {
   // receitas
   const fontes=S.fontes.filter(f=>f.act!==false).map(f=>{const key='f:'+f.id+':'+M,r=S.led.find(e=>e.id==='rec:'+key),dt=occ(S,M,f.dia);
    const st=r?'recebido '+brl(r.v):S.skip[key]?'não vai receber neste mês':S.snz[key]?'adiado para '+ddmm(S.snz[key]):(dt<S.since&&M===f.L0)?'antes do início':dt>S.today?'previsto para '+ddmm(dt):'aguardando confirmação';
-   return {n:f.n,v:brl(f.v),meta:'dia '+f.dia+' · → '+bn(f.b)+(f.ask?'':' · entra sozinha'),st,stc:r?'#22c55e':S.skip[key]?'#8696aa':'#f5b942',on:f.ask?'on':'',
+   const adi=S.led.find(e=>e.id==='rec:f:'+f.id+':'+(M+1));
+   const nx=recNext(S,'f',f.id),early=nx?{has:true,t:'Já recebi a de '+ddmm(nx.dt),go:()=>set({recEarly:{k:'f',id:f.id},recMode:'q'})}:{has:false,t:'',go:()=>{}};
+   return {early,n:f.n,v:brl(f.v),meta:'dia '+f.dia+' · → '+bn(f.b)+(f.ask?'':' · entra sozinha')+(adi?' · '+ml(M+1)+' já recebida ('+brl(adi.v)+')':''),st,stc:r?'#22c55e':S.skip[key]?'#8696aa':'#f5b942',on:f.ask?'on':'',
    tog:()=>this.up(s=>{const x=s.fontes.find(q=>q.id===f.id);x.ask=!x.ask}),edit:()=>this.editFonte(f),del:()=>this.del('fontes',f.id,'a receita “'+f.n+'”')}});
   const Y=+S.today.slice(0,4);
   // em ordem da próxima data (as já recebidas ou puladas este ano vão para o ano seguinte)
   const exKey=e=>((has(S,'rec:e:'+e.id+':'+Y)||S.skip['e:'+e.id+':'+Y]||Y+'-'+e.md<S.today)?Y+1:Y)+'-'+e.md;
   const extras=S.extras.slice().sort((a,b)=>exKey(a)<exKey(b)?-1:exKey(a)>exKey(b)?1:0).map(e=>{const dist=xDest(e),falta=e.v-dist,y=has(S,'rec:e:'+e.id+':'+Y)?Y:(Y+'-'+e.md<S.today?Y+1:Y),k='e:'+e.id+':'+Y,rec=S.led.find(x=>x.id==='rec:'+k);
-   return {n:e.n,v:brl(e.v),meta:'todo ano em '+e.md.slice(3)+'/'+e.md.slice(0,2)+' · próxima '+ddmm(y+'-'+e.md)+'/'+String(y).slice(2)+' · → '+bn(e.b),dist:'distribuído '+brl(dist)+' de '+brl(e.v)+(falta>0?' · falta '+brl(falta):''),dc:falta>0?'#f5b942':'#3ee0d0',vc:falta>0?'#f5b942':'',st:rec?'recebido '+brl(rec.v):S.skip[k]?'não recebido este ano':'previsto',stc:rec?'#22c55e':'#8696aa',
+   const nx=recNext(S,'e',e.id),early=nx?{has:true,t:'Já recebi a de '+ddmm(nx.dt)+'/'+nx.dt.slice(2,4),go:()=>set({recEarly:{k:'e',id:e.id},recMode:'q'})}:{has:false,t:'',go:()=>{}};
+   return {early,n:e.n,v:brl(e.v),meta:'todo ano em '+e.md.slice(3)+'/'+e.md.slice(0,2)+' · próxima '+ddmm(y+'-'+e.md)+'/'+String(y).slice(2)+' · → '+bn(e.b),dist:'distribuído '+brl(dist)+' de '+brl(e.v)+(falta>0?' · falta '+brl(falta):''),dc:falta>0?'#f5b942':'#3ee0d0',vc:falta>0?'#f5b942':'',st:rec?'recebido '+brl(rec.v):S.skip[k]?'não recebido este ano':'previsto',stc:rec?'#22c55e':'#8696aa',
    open:()=>{const xd={};Object.keys(e.dest).forEach(c=>{if(e.dest[c])xd[c]=cStr(e.dest[c])});set({pg:'xdist',xid:e.id,xd})},edit:()=>this.editExtra(e),del:()=>this.del('extras',e.id,'a receita anual “'+e.n+'”')}});
   const X=S.extras.find(e=>e.id===S.xid),xSum=sumBy(Object.keys(S.xd||{}),k=>toC(S.xd[k])),xRest=X?X.v-xSum:0;
   // cartões
@@ -1077,7 +1092,7 @@ class Component extends DCLogic {
   const agL=AL.ag.map(o=>({n:o.x.n,v:brl(o.v),q:ddmm(o.exp)+(o.k==='e'&&o.net!==o.v?' · '+brl(o.net)+' livres':'')}));
   const waitUntil=addDays(wS(S,M),15);
   // pop-ups (ordem: receitas → déficit → orçamento acima da renda → alerta → planejados vencidos)
-  const P0=app&&S.rec?pendAsk(S)[0]:null,showRec=!!P0&&!S.modal;
+  const P0=app&&(S.recEarly||S.rec)?this.recOcc(S):null,showRec=!!P0&&!S.modal;
   const CM=app?this.covModel(S):null,showCov=!!CM&&CM.defs.length>0&&!showRec&&(S.modal==='cov'||(!S.modal&&!S.covPend));
   const LD=app?lembDue(S):[],L0=LD[0],showLem=!!L0&&!S.modal&&!showRec&&!showCov;
   const RN=app?rnvDue(S)[0]:null,showRnv=!!RN&&!S.modal&&!showRec&&!showCov&&!showLem;
@@ -1149,7 +1164,7 @@ class Component extends DCLogic {
     if(k==='pago'){s.lpg[key]=true;delete s.lsn[key]}else if(k==='amanha')s.lsn[key]=addDays(s.today,1);else s.lsn[key]='ok'});
    this.toast(k==='pago'?'“'+L0.c.n+'” marcada como paga neste mês.':k==='amanha'?'Vou lembrar de novo amanhã.':'Certo. A bolinha de “'+L0.c.n+'” continua desmarcada no Plano $.')};
   // recebimento
-  const rec=P0?{n:P0.x.n,v:brl(P0.v),when:'previsto para '+ddmm(P0.exp),kind:P0.k==='f'?'Receita mensal':'Receita anual',isF:P0.k==='f',dest:P0.k==='e'&&xDest(P0.x)?brl(xDest(P0.x))+' já distribuídos irão para as categorias.':'',hasDest:P0.k==='e'&&xDest(P0.x)>0}:{};
+  const rec=P0?{early:!!S.recEarly,n:P0.x.n,v:brl(P0.v),when:'previsto para '+ddmm(P0.exp)+(S.recEarly&&mOf(S,P0.dt)>M0(S)?' · conta no orçamento de '+ml(mOf(S,P0.dt)):''),kind:P0.k==='f'?'Receita mensal':'Receita anual',isF:P0.k==='f',dest:P0.k==='e'&&xDest(P0.x)?brl(xDest(P0.x))+' já distribuídos irão para as categorias.':'',hasDest:P0.k==='e'&&xDest(P0.x)>0}:{};
   const RD=S.redist,redist=RD?{v:brl(RD.v),rows:Object.keys(RD.vals).map(c=>({n:cn(c),val:RD.vals[c],ch:e=>{const v=e.target.value;this.setState(s=>({redist:Object.assign({},s.redist,{vals:Object.assign({},s.redist.vals,{[c]:v})})}))}})),
    rest:brl(RD.v-sumBy(Object.keys(RD.vals),c=>toC(RD.vals[c]))),bad:RD.v-sumBy(Object.keys(RD.vals),c=>toC(RD.vals[c]))<0}:{rows:[]};
   // formulário
@@ -1276,7 +1291,7 @@ class Component extends DCLogic {
     memInv:()=>this.pd(P=>memInvite(P,own.id,PL.memE,PL.memP),'Convite enviado para '+(PL.memE||'').trim().toLowerCase()+'.'),
     papTxt:PAPEIS.map(x=>({n:x[1],t:PAPEL_TXT[x[0]]}))},
    showRnv,rnv,showLem,lem,lemOk:()=>lemAns('ok'),lemPago:()=>lemAns('pago'),lemAmanha:()=>lemAns('amanha'),
-   showRec,rec,recQ:S.recMode==='q',recNao:S.recMode==='nao',recVal:S.recMode==='val',recAmt:(S.recCents/100).toLocaleString('pt-BR',{minimumFractionDigits:2}),rpad,
+   showRec,rec,recNotEarly:!S.recEarly,recAskNo:!!(P0&&P0.k==='f'&&!S.recEarly),recQ:S.recMode==='q',recNao:S.recMode==='nao',recVal:S.recMode==='val',recAmt:(S.recCents/100).toLocaleString('pt-BR',{minimumFractionDigits:2}),rpad,
    recSim:()=>this.recAns('sim'),recNaoB:()=>this.recAns('nao'),recSkip:()=>this.recAns('skip'),recValB:()=>this.recAns('val'),recBack:()=>set({recMode:'q'}),
    recDate:S.recDate,setRecDate:e=>set({recDate:e.target.value}),recNoOn:S.recNo?'on':'',togRecNo:()=>set({recNo:!S.recNo}),recDefOn:S.recDef?'on':'',togRecDef:()=>set({recDef:!S.recDef}),
    mRedist:S.modal==='redist',redist,redistOk:()=>this.redistOk(),redistBack:()=>set({modal:null,redist:null}),
@@ -1342,6 +1357,6 @@ class Component extends DCLogic {
  }
 }
 
-return {Component,cover,der,deficits,cardSt,bankBal,sync,addDays,M0,mOf,wS,wE,occ,alertSt,renda,incOcc,pendAsk,inst,addMonths,kClose,closeDt,dueDt,previsao,proj,sumBy,LEMPTY,shareC,lastD,dOf,allCards,xDest,brl,ml,seed,kOf,cStr,toC,planOcc,nat,estBFut,ddmm,fechAt,catBy,clone,infSeries,infWin,ipcaLast,spendCM,MON,anCmp,anProj,resNeed,spendX,habEst,infPoint,memRole,platDay,sheetRows,setIpca,ipcaOut,esperadoMes,recebidoMes,lembDue,ratParse,ratSplit,dLivre,rnvDue,pend0,folgaFut,patAt,patHist,patRate,patProj,rebModel,rebFill};
+return {Component,cover,der,deficits,cardSt,bankBal,sync,addDays,M0,mOf,wS,wE,occ,alertSt,renda,incOcc,pendAsk,inst,addMonths,kClose,closeDt,dueDt,previsao,proj,sumBy,LEMPTY,shareC,lastD,dOf,allCards,xDest,brl,ml,seed,kOf,cStr,toC,planOcc,nat,estBFut,ddmm,fechAt,catBy,clone,infSeries,infWin,ipcaLast,spendCM,MON,anCmp,anProj,resNeed,spendX,habEst,infPoint,memRole,platDay,sheetRows,setIpca,ipcaOut,esperadoMes,recebidoMes,lembDue,ratParse,ratSplit,dLivre,rnvDue,pend0,folgaFut,patAt,patHist,patRate,patProj,recNext,recM,rebModel,rebFill};
 }
 module.exports=Object.assign(makeCore(class{constructor(p){this.props=p}}),{makeCore});

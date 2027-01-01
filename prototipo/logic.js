@@ -58,7 +58,7 @@ function der(S,L){if(L==null)L=M0(S);const o={};S.cats.forEach(c=>{o[c.id]={P:c.
  S.led.forEach(e=>{const x=o[e.c];
   if(e.t==='buy'&&x){if(e.fromR)x.Rb-=e.v;else if(mOf(S,e.dt)===L)x.sp+=e.v}
   else if(e.t==='est'&&x){if(e.toR)x.Rb+=e.v;else if(mOf(S,e.dt)===L)x.sp-=e.v}
-  else if(e.t==='xr'&&x){if(e.toD){if(mOf(S,e.dt)===L)x.sp-=e.v}else x.Rb+=e.v}
+  else if(e.t==='xr'&&x){if(e.toD){if(recM(S,e)===L)x.sp-=e.v}else x.Rb+=e.v}
   else if((e.t==='rini'||e.t==='vir')&&x)x.Rb+=e.v;
   else if(e.t==='tr'){if(o[e.to])o[e.to].Rb+=e.v;if(o[e.from])o[e.from].Rb-=e.v}});
  for(const id in o){const x=o[id],r=x.P-x.sp;x.D=Math.max(0,r);x.R=x.Rb+Math.min(0,r)}return o}
@@ -93,6 +93,14 @@ function incOcc(S){const out=[],M=M0(S);
    if(has(S,'rec:'+key)||S.skip[key])continue;if(dt<S.since&&!S.snz[key])continue;const exp=S.snz[key]||dt;if(mOf(S,exp)>M)continue;
    out.push({key,k:'e',x:e,Y,L:mOf(S,dt),dt,exp,v:e.v,net:e.v-xDest(e),ask:true})}});
  return out}
+// próxima ocorrência ainda não recebida de uma receita (mensal: até o mês seguinte; anual: até o ano seguinte), para confirmar antes da data
+function recNext(S,k,id){const M=M0(S);
+ if(k==='f'){const f=S.fontes.find(x=>x.id===id);if(!f||f.act===false)return null;for(let L=f.L0;L<=M+1;L++){const key='f:'+f.id+':'+L,dt=occ(S,L,f.dia);
+   if(has(S,'rec:'+key)||S.skip[key])continue;if(dt<S.since&&!S.snz[key])continue;const exp=S.snz[key]||dt;return {key,k:'f',x:f,L,dt,exp,v:f.v,net:f.v,ask:true}}return null}
+ const e=S.extras.find(x=>x.id===id);if(!e)return null;for(let Y=e.y0;Y<=Math.floor(M/12)+1;Y++){const dt=Y+'-'+e.md,key='e:'+e.id+':'+Y;
+   if(has(S,'rec:'+key)||S.skip[key])continue;if(dt<S.since&&!S.snz[key])continue;const exp=S.snz[key]||dt;return {key,k:'e',x:e,Y,L:mOf(S,dt),dt,exp,v:e.v,net:e.v-xDest(e),ask:true}}return null}
+// mês do orçamento de um recebimento: o previsto, quando entrou antes da virada (campo m)
+const recM=(S,e)=>e.m!=null?e.m:mOf(S,e.dt);
 // lembretes mensais de pagamento: um por categoria com lembrete ligado, no mês do Real (a partir do dia em que foi ligado)
 const lembDue=S=>{const M=M0(S);return S.cats.filter(c=>c.lemb&&c.lemb.on).map(c=>({c,L:M,dt:occ(S,M,c.lemb.dia)}))
  .filter(o=>{const k=o.c.id+':'+M,sn=S.lsn&&S.lsn[k];return o.dt<=S.today&&o.dt>=(o.c.lemb.desde||'')&&!(S.lpg&&S.lpg[k])&&!(sn&&(sn==='ok'||sn>S.today))})
@@ -162,7 +170,8 @@ function previsao(S,DA,extra,N){N=N||18;const PO=planOcc(S),M=M0(S),CV=cover(S,D
   PO.forEach(o=>{if(o.x.c===c)add(planIn(o,m),isC(o.x.f))});return {card,cash}};
  let prevCard=0;
  for(let m=M;m<M+N;m++){let ent,cus=0,acc=0,card=0;
-  ent=m===M?sumBy(aguard(S),o=>o.v):sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+xincAt(S,m);
+  // receitas de meses futuros já recebidas antes (estão no saldo): saem da previsão daquele mês
+  ent=m===M?sumBy(aguard(S),o=>o.v):sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+xincAt(S,m)-sumBy(S.led.filter(e=>e.t==='rec'&&e.m===m&&e.pv),e=>e.pv);
   S.cats.forEach(c=>{const sp=split(c.id,m),o=sp.card+sp.cash,P=m===M?DA[c.id].D:c.vn;card+=sp.card;cus+=sp.cash+(c.auto?0:Math.max(0,P-o))});
   card+=estBFut(S,m);cus+=m===M?CV.Fa:m===M+1?CV.Fp+prevCard:prevCard;prevCard=card;
   let accP=0;S.cats.forEach(c=>{const v=proj(S,DA,c,m,0,extra,PO);acc+=v;accP+=Math.max(0,v)});if(S.resMode==='pool')accP=Math.max(0,acc);saldo+=ent-cus;
@@ -216,7 +225,7 @@ const renda=S=>sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+Math.round(sumBy(
 // reserva; sem, entra no disponível do mês (o que sobrar vai para a reserva na virada).
 const numPct=s=>{const x=+String(s==null?'':s).trim().replace('%','').replace(',','.');return isFinite(x)?Math.round(x*100)/100:NaN};
 const pctTxt=p=>String(p).replace('.',',')+'%';
-const recebidoMes=(S,L)=>sumBy(S.led.filter(e=>e.t==='rec'&&mOf(S,e.dt)===L),e=>e.v)-sumBy(S.led.filter(e=>e.t==='xr'&&!e.cut&&mOf(S,e.dt)===L),e=>e.v);
+const recebidoMes=(S,L)=>sumBy(S.led.filter(e=>e.t==='rec'&&recM(S,e)===L),e=>e.v)-sumBy(S.led.filter(e=>e.t==='xr'&&!e.cut&&recM(S,e)===L),e=>e.v);
 const esperadoMes=(S,L)=>sumBy(S.fontes.filter(f=>f.act!==false),f=>f.v)+sumBy(S.extras,e=>{const Y=Math.floor(L/12);return [Y-1,Y,Y+1].some(y=>y>=e.y0&&mOf(S,y+'-'+e.md)===L)?e.v-xDest(e):0});
 const pctDe=(c,base)=>Math.round(base*c.pct/100);
 function aplicaPct(S){const M=M0(S),esp=esperadoMes(S,M),rec=recebidoMes(S,M);S.cats.forEach(c=>{if(!(c.pct>0))return;c.vn=pctDe(c,esp);if(M>=(c.pctL0||0))c.v=pctDe(c,rec)})}
